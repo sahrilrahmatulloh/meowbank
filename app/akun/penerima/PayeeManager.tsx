@@ -64,6 +64,9 @@ export default function PayeeManager({
   // Hapus
   const dialog = useRef<HTMLDialogElement>(null);
   const [deleting, setDeleting] = useState<Payee | null>(null);
+  // Dibaca saat konfirmasi: state baru terlihat setelah render ulang, padahal tombol Hapus di dialog
+  // bisa ditekan sebelum itu (mis. oleh automation yang cepat).
+  const deletingRef = useRef<Payee | null>(null);
 
   const atLimit = payees.length >= maxPayees;
 
@@ -147,13 +150,15 @@ export default function PayeeManager({
   }
 
   function askDelete(payee: Payee) {
+    deletingRef.current = payee;
     setDeleting(payee);
     dialog.current?.showModal();
   }
 
   async function confirmDelete() {
-    if (!deleting) return;
-    const target = deleting;
+    const target = deletingRef.current;
+    if (!target) return;
+    deletingRef.current = null;
     const result = await apiFetch(`/payees/${target.id}`, { method: "DELETE" });
     dialog.current?.close();
     setDeleting(null);
@@ -172,7 +177,7 @@ export default function PayeeManager({
     <div className="space-y-6">
       <div aria-live="polite">
         {status && (
-          <p ref={statusRef} tabIndex={-1} role="status" data-testid="payees-status" className="rounded-lg bg-success-soft p-3 font-medium text-success">
+          <p ref={statusRef} tabIndex={-1} role="status" id="payees-status" data-testid="payees-status" className="rounded-lg bg-success-soft p-3 font-medium text-success">
             {status}
           </p>
         )}
@@ -181,18 +186,18 @@ export default function PayeeManager({
       <section aria-labelledby="payees-list-title" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="payees-list-title" className="text-lg font-bold">Daftar penerima</h2>
-          <p data-testid="payees-count" className="text-sm text-muted-foreground">
+          <p id="payees-count" data-testid="payees-count" className="text-sm text-muted-foreground">
             {payees.length}/{maxPayees} penerima
           </p>
         </div>
         {payees.length === 0 ? (
-          <p data-testid="payees-empty" className="rounded-2xl border border-border bg-card p-4 text-muted-foreground">
+          <p id="payees-empty" data-testid="payees-empty" className="rounded-2xl border border-border bg-card p-4 text-muted-foreground">
             Belum ada penerima favorit.
           </p>
         ) : (
           <ul className="space-y-3">
             {payees.map((p) => (
-              <li key={p.id} data-testid="payee-item" data-payee-id={p.id} className="rounded-2xl border border-border bg-card p-4">
+              <li key={p.id} id={`payee-item-${p.id}`} data-testid="payee-item" data-payee-id={p.id} className="rounded-2xl border border-border bg-card p-4">
                 {editingId === p.id ? (
                   <form
                     noValidate
@@ -202,11 +207,11 @@ export default function PayeeManager({
                     }}
                     className="space-y-2"
                   >
-                    <label htmlFor={`payee-edit-${p.id}`} className="block text-sm font-semibold">
+                    <label htmlFor="payee-edit-nickname" className="block text-sm font-semibold">
                       Nama panggilan baru untuk {p.ownerName}
                     </label>
                     <input
-                      id={`payee-edit-${p.id}`}
+                      id="payee-edit-nickname"
                       ref={editInput}
                       data-testid="payee-edit-nickname"
                       value={editValue}
@@ -220,10 +225,10 @@ export default function PayeeManager({
                     />
                     <FieldError id="payee-edit-error" message={editError} />
                     <div className="flex gap-2">
-                      <button type="submit" data-testid="payee-edit-save" className={primaryBtn}>
+                      <button type="submit" id="payee-edit-save" data-testid="payee-edit-save" className={primaryBtn}>
                         Simpan
                       </button>
-                      <button type="button" data-testid="payee-edit-cancel" onClick={() => setEditingId(null)} className={secondaryBtn}>
+                      <button type="button" id="payee-edit-cancel" data-testid="payee-edit-cancel" onClick={() => setEditingId(null)} className={secondaryBtn}>
                         Batal
                       </button>
                     </div>
@@ -231,24 +236,24 @@ export default function PayeeManager({
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p data-testid="payee-nickname" className="font-semibold">
+                      <p id={`payee-nickname-${p.id}`} data-testid="payee-nickname" className="font-semibold">
                         {p.nickname}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        <span data-testid="payee-owner">{p.ownerName}</span> · <span data-testid="payee-bank">{BANK_NAMES[p.bankCode]}</span> ·{" "}
-                        <span data-testid="payee-account" className="font-mono">
+                        <span id={`payee-owner-${p.id}`} data-testid="payee-owner">{p.ownerName}</span> · <span id={`payee-bank-${p.id}`} data-testid="payee-bank">{BANK_NAMES[p.bankCode]}</span> ·{" "}
+                        <span id={`payee-account-${p.id}`} data-testid="payee-account" className="font-mono">
                           {p.accountNumber}
                         </span>
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Link href={`/akun/transfer?payee=${p.id}`} data-testid="payee-transfer" className={secondaryBtn}>
+                      <Link href={`/akun/transfer?payee=${p.id}`} id={`payee-transfer-${p.id}`} data-testid="payee-transfer" className={secondaryBtn}>
                         <ArrowLeftRight aria-hidden="true" className="h-4 w-4" /> Transfer
                         <span className="sr-only"> ke {p.nickname}</span>
                       </Link>
                       <button
                         type="button"
-                        data-testid="payee-edit"
+                        id={`payee-edit-${p.id}`} data-testid="payee-edit"
                         onClick={() => {
                           setEditingId(p.id);
                           setEditValue(p.nickname);
@@ -258,7 +263,7 @@ export default function PayeeManager({
                       >
                         <Pencil aria-hidden="true" className="h-4 w-4" /> Ubah<span className="sr-only"> {p.nickname}</span>
                       </button>
-                      <button type="button" data-testid="payee-delete" onClick={() => askDelete(p)} className={secondaryBtn}>
+                      <button type="button" id={`payee-delete-${p.id}`} data-testid="payee-delete" onClick={() => askDelete(p)} className={secondaryBtn}>
                         <Trash2 aria-hidden="true" className="h-4 w-4" /> Hapus<span className="sr-only"> {p.nickname}</span>
                       </button>
                     </div>
@@ -273,7 +278,7 @@ export default function PayeeManager({
       <section aria-labelledby="payees-add-title" className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <h2 id="payees-add-title" className="text-lg font-bold">Tambah penerima</h2>
         {atLimit && (
-          <p data-testid="payees-limit-reached" className="rounded-lg bg-muted p-3 font-medium">
+          <p id="payees-limit-reached" data-testid="payees-limit-reached" className="rounded-lg bg-muted p-3 font-medium">
             Maksimal {maxPayees} penerima favorit. Hapus salah satu untuk menambah penerima baru.
           </p>
         )}
@@ -281,9 +286,9 @@ export default function PayeeManager({
         <form noValidate onSubmit={checkAccount} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-start">
           <fieldset disabled={atLimit} className="contents">
             <div className="space-y-1">
-              <label htmlFor="payees-bank" className="block font-semibold">Bank</label>
+              <label htmlFor="payees-add-bank" className="block font-semibold">Bank</label>
               <select
-                id="payees-bank"
+                id="payees-add-bank"
                 data-testid="payees-add-bank"
                 value={bankCode}
                 onChange={(e) => {
@@ -297,9 +302,9 @@ export default function PayeeManager({
               </select>
             </div>
             <div className="space-y-1">
-              <label htmlFor="payees-account" className="block font-semibold">Nomor rekening</label>
+              <label htmlFor="payees-add-account" className="block font-semibold">Nomor rekening</label>
               <input
-                id="payees-account"
+                id="payees-add-account"
                 data-testid="payees-add-account"
                 inputMode="numeric"
                 autoComplete="off"
@@ -314,21 +319,21 @@ export default function PayeeManager({
               />
               <FieldError id="payees-add-account-error" message={addErrors.accountNumber} />
             </div>
-            <button type="submit" data-testid="payees-add-check" disabled={busy} className={`${secondaryBtn} sm:mt-7`}>
+            <button type="submit" id="payees-add-check" data-testid="payees-add-check" disabled={busy} className={`${secondaryBtn} sm:mt-7`}>
               Cek rekening
             </button>
           </fieldset>
         </form>
 
         {checked && !atLimit && (
-          <form noValidate onSubmit={save} data-testid="payees-add-result" className="space-y-3 rounded-xl bg-muted p-4">
+          <form noValidate onSubmit={save} id="payees-add-result" data-testid="payees-add-result" className="space-y-3 rounded-xl bg-muted p-4">
             <p>
-              Nama pemilik: <span data-testid="payees-add-owner" className="font-semibold">{checked.name}</span> ({BANK_NAMES[checked.bankCode]})
+              Nama pemilik: <span id="payees-add-owner" data-testid="payees-add-owner" className="font-semibold">{checked.name}</span> ({BANK_NAMES[checked.bankCode]})
             </p>
             <div className="space-y-1">
-              <label htmlFor="payees-nickname" className="block font-semibold">Nama panggilan</label>
+              <label htmlFor="payees-add-nickname" className="block font-semibold">Nama panggilan</label>
               <input
-                id="payees-nickname"
+                id="payees-add-nickname"
                 ref={nicknameInput}
                 data-testid="payees-add-nickname"
                 value={nickname}
@@ -343,7 +348,7 @@ export default function PayeeManager({
               <FieldError id="payees-add-nickname-error" message={addErrors.nickname} />
             </div>
             <FieldError id="payees-add-error" message={addErrors.form} />
-            <button type="submit" data-testid="payees-add-save" disabled={busy} className={primaryBtn}>
+            <button type="submit" id="payees-add-save" data-testid="payees-add-save" disabled={busy} className={primaryBtn}>
               Simpan penerima
             </button>
           </form>
@@ -352,23 +357,26 @@ export default function PayeeManager({
 
       <dialog
         ref={dialog}
-        data-testid="payees-delete-dialog"
+        id="payees-delete-dialog" data-testid="payees-delete-dialog"
         aria-labelledby="payees-delete-title"
-        onClose={() => setDeleting(null)}
+        onClose={() => {
+          deletingRef.current = null;
+          setDeleting(null);
+        }}
         className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/60"
       >
         <h2 id="payees-delete-title" className="text-lg font-bold">Hapus penerima?</h2>
         <p className="mt-2 text-muted-foreground">
-          <span data-testid="payees-delete-name" className="font-semibold text-foreground">{deleting?.nickname}</span> ({deleting?.ownerName}) akan
+          <span id="payees-delete-name" data-testid="payees-delete-name" className="font-semibold text-foreground">{deleting?.nickname}</span> ({deleting?.ownerName}) akan
           dihapus dari penerima favorit.
         </p>
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" data-testid="payees-delete-cancel" onClick={() => dialog.current?.close()} className={secondaryBtn}>
+          <button type="button" id="payees-delete-cancel" data-testid="payees-delete-cancel" onClick={() => dialog.current?.close()} className={secondaryBtn}>
             Batal
           </button>
           <button
             type="button"
-            data-testid="payees-delete-confirm"
+            id="payees-delete-confirm" data-testid="payees-delete-confirm"
             onClick={confirmDelete}
             className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
           >

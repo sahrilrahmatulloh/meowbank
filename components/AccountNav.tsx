@@ -18,7 +18,7 @@ export default function AccountNav() {
             <li key={item.href} className="shrink-0">
               <Link
                 href={item.href}
-                data-testid={item.testId}
+                id={item.testId} data-testid={item.testId}
                 aria-current={active ? "page" : undefined}
                 className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground lg:px-4 lg:py-3 lg:text-base"
               >

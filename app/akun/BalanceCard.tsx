@@ -22,7 +22,7 @@ export default function BalanceCard({ balance }: { balance: number }) {
         </div>
         <button
           type="button"
-          data-testid="account-balance-toggle"
+          id="account-balance-toggle" data-testid="account-balance-toggle"
           aria-pressed={hidden}
           aria-label={label}
           title={label}
@@ -32,7 +32,7 @@ export default function BalanceCard({ balance }: { balance: number }) {
           {hidden ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
         </button>
       </div>
-      <p data-testid="account-balance" className="relative mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+      <p id="account-balance" data-testid="account-balance" className="relative mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
         {hidden ? (
           <>
             <span aria-hidden="true">Rp••••••</span>

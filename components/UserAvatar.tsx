@@ -20,7 +20,7 @@ export default function UserAvatar({
       alt=""
       width={size}
       height={size}
-      data-testid={testId}
+      id={testId} data-testid={testId}
       className={`shrink-0 rounded-full ${className}`}
     />
   );

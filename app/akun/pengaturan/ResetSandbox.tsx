@@ -28,7 +28,7 @@ export default function ResetSandbox() {
     <div className="space-y-3">
       <button
         type="button"
-        data-testid="settings-reset"
+        id="settings-reset" data-testid="settings-reset"
         onClick={onReset}
         disabled={pending}
         aria-busy={pending}
@@ -43,7 +43,7 @@ export default function ResetSandbox() {
         {status && (
           <p
             role={status.kind === "error" ? "alert" : "status"}
-            data-testid="settings-reset-status"
+            id="settings-reset-status" data-testid="settings-reset-status"
             className={
               status.kind === "success"
                 ? "rounded-lg bg-success-soft p-3 font-medium text-success"

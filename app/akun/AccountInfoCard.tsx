@@ -24,13 +24,13 @@ export default function AccountInfoCard({ accountNumber, payeeSummary }: { accou
         <CreditCard aria-hidden="true" className="h-8 w-8 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">Nomor Rekening</p>
-          <p data-testid="account-number" className="font-mono text-xl font-bold">
+          <p id="account-number" data-testid="account-number" className="font-mono text-xl font-bold">
             {accountNumber}
           </p>
         </div>
         <button
           type="button"
-          data-testid="account-number-copy"
+          id="account-number-copy" data-testid="account-number-copy"
           aria-label="Salin nomor rekening"
           title="Salin nomor rekening"
           onClick={copy}
@@ -39,14 +39,14 @@ export default function AccountInfoCard({ accountNumber, payeeSummary }: { accou
           {copied === "ok" ? <Check aria-hidden="true" className="h-5 w-5" /> : <Copy aria-hidden="true" className="h-5 w-5" />}
         </button>
       </div>
-      <p role="status" data-testid="account-number-copy-status" className="sr-only">
+      <p role="status" id="account-number-copy-status" data-testid="account-number-copy-status" className="sr-only">
         {copied === "ok" ? "Nomor rekening disalin." : copied === "fail" ? "Gagal menyalin nomor rekening." : ""}
       </p>
-      <Link href="/akun/penerima" data-testid="account-payees-link" className="flex items-center gap-4 rounded-b-2xl p-5 hover:bg-muted">
+      <Link href="/akun/penerima" id="account-payees-link" data-testid="account-payees-link" className="flex items-center gap-4 rounded-b-2xl p-5 hover:bg-muted">
         <Star aria-hidden="true" className="h-7 w-7 shrink-0 fill-current text-accent" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-muted-foreground">Penerima Favorit</span>
-          <span data-testid="account-payees-summary" className="block truncate font-semibold">
+          <span id="account-payees-summary" data-testid="account-payees-summary" className="block truncate font-semibold">
             {payeeSummary}
           </span>
         </span>

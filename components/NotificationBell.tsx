@@ -3,7 +3,7 @@
 import { ArrowLeftRight, Bell, Info, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, isSessionError } from "@/lib/api-client";
 import { formatTanggalPendek } from "@/lib/format";
@@ -32,7 +32,7 @@ export default function NotificationBell({ initial }: { initial: NotificationLis
   const pathname = usePathname();
   const [list, setList] = useState(initial);
   const [open, setOpen] = useState(false);
-  const panelId = useId();
+  const panelId = "notifications-panel";
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -72,7 +72,7 @@ export default function NotificationBell({ initial }: { initial: NotificationLis
       <button
         ref={button}
         type="button"
-        data-testid="header-notifications"
+        id="header-notifications" data-testid="header-notifications"
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -87,7 +87,7 @@ export default function NotificationBell({ initial }: { initial: NotificationLis
         {list.unreadCount > 0 && (
           <span
             aria-hidden="true"
-            data-testid="header-notifications-badge"
+            id="header-notifications-badge" data-testid="header-notifications-badge"
             className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-700 px-1 text-xs font-bold text-white"
           >
             {list.unreadCount > 9 ? "9+" : list.unreadCount}
@@ -104,13 +104,13 @@ export default function NotificationBell({ initial }: { initial: NotificationLis
           <div className="flex items-center justify-between gap-2 px-3 py-2">
             <p className="font-bold">Notifikasi</p>
             {list.unreadCount > 0 && (
-              <button type="button" data-testid="notifications-read-all" onClick={markAllRead} className="text-sm font-semibold text-accent underline">
+              <button type="button" id="notifications-read-all" data-testid="notifications-read-all" onClick={markAllRead} className="text-sm font-semibold text-accent underline">
                 Tandai semua dibaca
               </button>
             )}
           </div>
           {list.data.length === 0 ? (
-            <p data-testid="notifications-empty" className="px-3 py-4 text-sm text-muted-foreground">
+            <p id="notifications-empty" data-testid="notifications-empty" className="px-3 py-4 text-sm text-muted-foreground">
               Belum ada notifikasi.
             </p>
           ) : (
@@ -137,7 +137,7 @@ export default function NotificationBell({ initial }: { initial: NotificationLis
                 );
                 const itemClass = `flex w-full gap-3 rounded-xl px-3 py-2 text-left hover:bg-muted ${n.read ? "" : "bg-muted/60"}`;
                 return (
-                  <li key={n.id} data-testid="notification-item" data-read={n.read}>
+                  <li key={n.id} id={`notification-item-${n.id}`} data-testid="notification-item" data-read={n.read}>
                     {n.transferId ? (
                       <Link
                         href={`/akun/transfer/${n.transferId}`}

@@ -210,7 +210,7 @@ export default function TransferWizard({
         {STEPS.map((s, i) => (
           <li
             key={s}
-            data-testid={`transfer-step-${s}`}
+            id={`transfer-step-${s}`} data-testid={`transfer-step-${s}`}
             aria-current={step === s ? "step" : undefined}
             className="rounded-full border border-border px-3 py-1 aria-[current=step]:bg-primary aria-[current=step]:font-semibold aria-[current=step]:text-primary-foreground"
           >
@@ -220,7 +220,7 @@ export default function TransferWizard({
       </ol>
 
       <p className="text-sm">
-        Saldo tersedia: <span data-testid="transfer-balance" className="font-semibold">{formatRupiah(balance)}</span>
+        Saldo tersedia: <span id="transfer-balance" data-testid="transfer-balance" className="font-semibold">{formatRupiah(balance)}</span>
       </p>
 
       {step === "recipient" && (
@@ -228,14 +228,14 @@ export default function TransferWizard({
           <section aria-labelledby="payees-title" className="space-y-3 rounded-xl border border-border bg-card p-4">
             <h2 id="payees-title" className="text-lg font-bold">Penerima favorit</h2>
             {payees.length === 0 ? (
-              <p data-testid="transfer-payees-empty" className="text-muted-foreground">Belum ada penerima favorit.</p>
+              <p id="transfer-payees-empty" data-testid="transfer-payees-empty" className="text-muted-foreground">Belum ada penerima favorit.</p>
             ) : (
               <ul className="space-y-2">
                 {payees.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
-                      data-testid={`transfer-payee-${p.id}`}
+                      id={`transfer-payee-${p.id}`} data-testid={`transfer-payee-${p.id}`}
                       onClick={() => choose({ accountNumber: p.accountNumber, name: p.ownerName, bankCode: p.bankCode })}
                       className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted"
                     >
@@ -295,16 +295,16 @@ export default function TransferWizard({
                 <p id="transfer-account-hint" className="text-sm text-muted-foreground">10 digit, mis. 7701000002.</p>
                 <FieldError id="transfer-account-error" message={accountError} />
               </div>
-              <button type="submit" data-testid="transfer-check" disabled={checking} aria-busy={checking} className={secondaryBtn}>
+              <button type="submit" id="transfer-check" data-testid="transfer-check" disabled={checking} aria-busy={checking} className={secondaryBtn}>
                 {checking ? "Mengecek…" : "Cek rekening"}
               </button>
             </form>
             {checked && (
-              <div data-testid="transfer-account-result" role="status" className="space-y-3 rounded-lg bg-muted p-3">
+              <div id="transfer-account-result" data-testid="transfer-account-result" role="status" className="space-y-3 rounded-lg bg-muted p-3">
                 <p>
-                  Nama pemilik: <span data-testid="transfer-account-name" className="font-semibold">{checked.name}</span>
+                  Nama pemilik: <span id="transfer-account-name" data-testid="transfer-account-name" className="font-semibold">{checked.name}</span>
                 </p>
-                <button type="button" data-testid="transfer-account-continue" onClick={() => choose(checked)} className={primaryBtn}>
+                <button type="button" id="transfer-account-continue" data-testid="transfer-account-continue" onClick={() => choose(checked)} className={primaryBtn}>
                   Lanjut
                 </button>
               </div>
@@ -316,12 +316,12 @@ export default function TransferWizard({
       {step !== "recipient" && recipient && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
           <p>
-            Ke <span data-testid="transfer-recipient-name" className="font-semibold">{recipient.name}</span> ·{" "}
-            <span data-testid="transfer-recipient-account" className="font-mono">{recipient.accountNumber}</span> ·{" "}
-            <span data-testid="transfer-recipient-bank">{BANK_NAMES[recipient.bankCode]}</span>
+            Ke <span id="transfer-recipient-name" data-testid="transfer-recipient-name" className="font-semibold">{recipient.name}</span> ·{" "}
+            <span id="transfer-recipient-account" data-testid="transfer-recipient-account" className="font-mono">{recipient.accountNumber}</span> ·{" "}
+            <span id="transfer-recipient-bank" data-testid="transfer-recipient-bank">{BANK_NAMES[recipient.bankCode]}</span>
           </p>
           {step === "amount" && (
-            <button type="button" data-testid="transfer-change-recipient" onClick={() => setStep("recipient")} className={secondaryBtn}>
+            <button type="button" id="transfer-change-recipient" data-testid="transfer-change-recipient" onClick={() => setStep("recipient")} className={secondaryBtn}>
               Ganti penerima
             </button>
           )}
@@ -365,7 +365,7 @@ export default function TransferWizard({
             </p>
             <FieldError id="transfer-note-error" message={noteError} />
           </div>
-          <button type="submit" data-testid="transfer-next" className={primaryBtn}>
+          <button type="submit" id="transfer-next" data-testid="transfer-next" className={primaryBtn}>
             Lanjut ke konfirmasi
           </button>
         </form>
@@ -374,7 +374,7 @@ export default function TransferWizard({
       {step === "confirm" && recipient && (
         <section aria-labelledby="confirm-title" className="space-y-4 rounded-xl border border-border bg-card p-4">
           <h2 id="confirm-title" className="text-lg font-bold">Konfirmasi transfer</h2>
-          <dl data-testid="transfer-confirm" className="divide-y divide-border">
+          <dl id="transfer-confirm" data-testid="transfer-confirm" className="divide-y divide-border">
             {[
               ["Bank tujuan", BANK_NAMES[recipient.bankCode], "transfer-confirm-bank"],
               ["Nomor rekening", recipient.accountNumber, "transfer-confirm-account"],
@@ -386,19 +386,19 @@ export default function TransferWizard({
             ].map(([label, value, testId]) => (
               <div key={testId} className="flex flex-wrap justify-between gap-2 py-2">
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd data-testid={testId} className="font-semibold">
+                <dd id={testId} data-testid={testId} className="font-semibold">
                   {value}
                 </dd>
               </div>
             ))}
           </dl>
           {needsOtp && !otp && (
-            <p data-testid="transfer-otp-note" className="rounded-lg bg-muted p-3 text-sm">
+            <p id="transfer-otp-note" data-testid="transfer-otp-note" className="rounded-lg bg-muted p-3 text-sm">
               Transfer di atas {formatRupiah(OTP_THRESHOLD)} memerlukan kode OTP setelah tombol kirim ditekan.
             </p>
           )}
           {submitError && (
-            <p role="alert" data-testid="transfer-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
+            <p role="alert" id="transfer-error" data-testid="transfer-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
               {submitError}
             </p>
           )}
@@ -413,10 +413,10 @@ export default function TransferWizard({
             />
           ) : (
             <div className="flex flex-wrap gap-3">
-              <button type="button" data-testid="transfer-edit" onClick={() => setStep("amount")} disabled={submitting} className={secondaryBtn}>
+              <button type="button" id="transfer-edit" data-testid="transfer-edit" onClick={() => setStep("amount")} disabled={submitting} className={secondaryBtn}>
                 Ubah
               </button>
-              <button type="button" data-testid="transfer-submit" onClick={submit} disabled={submitting} aria-busy={submitting} className={primaryBtn}>
+              <button type="button" id="transfer-submit" data-testid="transfer-submit" onClick={submit} disabled={submitting} aria-busy={submitting} className={primaryBtn}>
                 {submitting ? "Mengirim…" : "Kirim transfer"}
               </button>
             </div>

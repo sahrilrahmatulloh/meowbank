@@ -47,7 +47,7 @@ export default function SwaggerDocs() {
           Swagger UI gagal dimuat. Spesifikasi tetap tersedia di <a href="/api/openapi.json">/api/openapi.json</a>.
         </p>
       )}
-      <div ref={container} data-testid="swagger-ui" />
+      <div ref={container} id="swagger-ui" data-testid="swagger-ui" />
     </div>
   );
 }

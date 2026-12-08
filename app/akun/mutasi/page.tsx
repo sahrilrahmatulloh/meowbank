@@ -72,12 +72,12 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
         Mutasi
       </h1>
 
-      <form key={JSON.stringify(raw)} method="get" action="/akun/mutasi" data-testid="mutasi-filter" aria-label="Filter mutasi" className="space-y-4 rounded-xl border border-border bg-card p-4">
+      <form key={JSON.stringify(raw)} method="get" action="/akun/mutasi" id="mutasi-filter" data-testid="mutasi-filter" aria-label="Filter mutasi" className="space-y-4 rounded-xl border border-border bg-card p-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
-            <label htmlFor="mutasi-from" className="block text-sm font-semibold">Dari tanggal</label>
+            <label htmlFor="mutasi-filter-from" className="block text-sm font-semibold">Dari tanggal</label>
             <input
-              id="mutasi-from"
+              id="mutasi-filter-from"
               name="from"
               type="date"
               max={today}
@@ -90,9 +90,9 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
             {fieldError("from")}
           </div>
           <div className="space-y-1">
-            <label htmlFor="mutasi-to" className="block text-sm font-semibold">Sampai tanggal</label>
+            <label htmlFor="mutasi-filter-to" className="block text-sm font-semibold">Sampai tanggal</label>
             <input
-              id="mutasi-to"
+              id="mutasi-filter-to"
               name="to"
               type="date"
               max={today}
@@ -105,9 +105,9 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
             {fieldError("to")}
           </div>
           <div className="space-y-1">
-            <label htmlFor="mutasi-type" className="block text-sm font-semibold">Jenis</label>
+            <label htmlFor="mutasi-filter-type" className="block text-sm font-semibold">Jenis</label>
             <select
-              id="mutasi-type"
+              id="mutasi-filter-type"
               name="type"
               defaultValue={raw.type}
               data-testid="mutasi-filter-type"
@@ -122,9 +122,9 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
             {fieldError("type")}
           </div>
           <div className="space-y-1">
-            <label htmlFor="mutasi-q" className="block text-sm font-semibold">Cari keterangan</label>
+            <label htmlFor="mutasi-filter-q" className="block text-sm font-semibold">Cari keterangan</label>
             <input
-              id="mutasi-q"
+              id="mutasi-filter-q"
               name="q"
               type="search"
               defaultValue={raw.q}
@@ -140,7 +140,7 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
           Rentang tanggal maksimal {MAX_RANGE_DAYS} hari. Jika hanya satu tanggal diisi, rentangnya dilengkapi otomatis.
         </p>
         {autoCompleted && (
-          <p data-testid="mutasi-applied-range" className="text-sm font-medium">
+          <p id="mutasi-applied-range" data-testid="mutasi-applied-range" className="text-sm font-medium">
             Rentang dilengkapi otomatis: {appliedFrom} sampai {appliedTo}.
           </p>
         )}
@@ -148,13 +148,13 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            data-testid="mutasi-filter-submit"
+            id="mutasi-filter-submit" data-testid="mutasi-filter-submit"
             className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground hover:bg-primary-hover"
           >
             Terapkan filter
           </button>
           {hasFilter && (
-            <Link href="/akun/mutasi" data-testid="mutasi-filter-reset" className="rounded-lg border border-border px-4 py-2 font-semibold hover:bg-muted">
+            <Link href="/akun/mutasi" id="mutasi-filter-reset" data-testid="mutasi-filter-reset" className="rounded-lg border border-border px-4 py-2 font-semibold hover:bg-muted">
               Hapus filter
             </Link>
           )}
@@ -165,21 +165,21 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
         <section aria-labelledby="mutasi-result-title" className="space-y-3">
           <h2 id="mutasi-result-title" className="sr-only">Hasil mutasi</h2>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
+            <p id="mutasi-total" data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
               {result.pagination.totalItems} transaksi
             </p>
             {/* CSV sesuai filter aktif, semua halaman (FR-06). */}
             <a
               href={csvHref}
               download
-              data-testid="mutasi-download-csv"
+              id="mutasi-download-csv" data-testid="mutasi-download-csv"
               className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
             >
               <Download aria-hidden="true" className="h-4 w-4" /> Unduh CSV
             </a>
           </div>
           {outOfRange ? (
-            <p data-testid="mutasi-page-out-of-range" className="rounded-xl border border-border bg-card p-4">
+            <p id="mutasi-page-out-of-range" data-testid="mutasi-page-out-of-range" className="rounded-xl border border-border bg-card p-4">
               Halaman {result.pagination.page} tidak ada.{" "}
               <Link href={pageHref(result.pagination.totalPages)} className="font-semibold text-accent underline">
                 Ke halaman terakhir ({result.pagination.totalPages})
@@ -188,24 +188,24 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
           ) : result.data.length > 0 ? (
             <TransactionTable transactions={result.data} caption="Daftar mutasi, terbaru dulu" testIdPrefix="mutasi" />
           ) : (
-            <p data-testid="mutasi-empty" className="rounded-xl border border-border bg-card p-4 text-muted-foreground">
+            <p id="mutasi-empty" data-testid="mutasi-empty" className="rounded-xl border border-border bg-card p-4 text-muted-foreground">
               Tidak ada transaksi yang cocok dengan filter.
             </p>
           )}
           {!outOfRange && (
             <nav aria-label="Halaman mutasi" className="flex flex-wrap items-center justify-between gap-3">
               {result.pagination.page > 1 ? (
-                <Link href={pageHref(result.pagination.page - 1)} data-testid="mutasi-prev" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                <Link href={pageHref(result.pagination.page - 1)} id="mutasi-prev" data-testid="mutasi-prev" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
                   ← Sebelumnya
                 </Link>
               ) : (
                 <span />
               )}
-              <p data-testid="mutasi-page-info" className="text-sm">
+              <p id="mutasi-page-info" data-testid="mutasi-page-info" className="text-sm">
                 Halaman {result.pagination.page} dari {result.pagination.totalPages}
               </p>
               {result.pagination.page < result.pagination.totalPages ? (
-                <Link href={pageHref(result.pagination.page + 1)} data-testid="mutasi-next" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                <Link href={pageHref(result.pagination.page + 1)} id="mutasi-next" data-testid="mutasi-next" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
                   Berikutnya →
                 </Link>
               ) : (

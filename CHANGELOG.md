@@ -2,6 +2,10 @@
 
 Mencatat perubahan yang bisa mematahkan test pengguna: data awal (seed), `data-testid`, dan API (PRD Bagian 4 dan 5.1).
 
+## UI — Atribut id untuk QA automation
+- Setiap elemen ber-`data-testid` kini juga punya `id` dengan nilai sama (selector `#id`). Elemen berulang memakai akhiran id datanya, mis. `mutasi-row-trx_kimi_040`, `payee-delete-pye_kimi_01`. Daftar lengkap di README.
+- **`id` yang berubah** (selector `data-testid` dan label tidak berubah): filter Mutasi `#mutasi-from`, `#mutasi-to`, `#mutasi-type`, `#mutasi-q` menjadi `#mutasi-filter-from`, `#mutasi-filter-to`, `#mutasi-filter-type`, `#mutasi-filter-q`; tambah penerima `#payees-bank`, `#payees-account`, `#payees-nickname` menjadi `#payees-add-bank`, `#payees-add-account`, `#payees-add-nickname`; ubah penerima `#payee-edit-<id>` (input) menjadi `#payee-edit-nickname`. Panel notifikasi dan menu avatar kini `#notifications-panel` dan `#user-menu` (sebelumnya id acak).
+
 ## Tahap 4 (API publik) dan Tahap 6 (Integrasi)
 - **OpenAPI 3.1** di `/api/openapi.json` dan **Swagger UI** di `/api/docs` (bisa "Try it out" langsung).
 - Halaman **Skenario Latihan** `/latihan` dengan id tetap `SKN-01` sampai `SKN-12` dan anchor `#skn-01` dst. Id ini dirujuk dari belajarautomation: tidak akan diubah atau dipakai ulang.

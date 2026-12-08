@@ -29,7 +29,7 @@ export default function TransactionTable({
   return (
     // Bisa difokus agar tabel yang digeser horizontal tetap bisa dipakai dengan keyboard.
     <div role="region" aria-label={caption} tabIndex={0} className="relative overflow-x-auto rounded-xl border border-border bg-card">
-      <table data-testid={`${testIdPrefix}-table`} className="w-full text-left text-sm max-sm:block sm:min-w-[40rem]">
+      <table id={`${testIdPrefix}-table`} data-testid={`${testIdPrefix}-table`} className="w-full text-left text-sm max-sm:block sm:min-w-[40rem]">
         <caption className="sr-only">{caption}</caption>
         <thead className="max-sm:sr-only">
           <tr className="border-b border-border bg-muted">
@@ -44,18 +44,18 @@ export default function TransactionTable({
           {transactions.map((tx) => (
             <tr
               key={tx.id}
-              data-testid={`${testIdPrefix}-row`}
+              id={`${testIdPrefix}-row-${tx.id}`} data-testid={`${testIdPrefix}-row`}
               data-type={tx.type}
               className="border-b border-border last:border-0 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-1 max-sm:p-3"
             >
-              <td data-testid={`${testIdPrefix}-date`} className={`whitespace-nowrap ${CELL} max-sm:text-xs max-sm:text-muted-foreground`}>
+              <td id={`${testIdPrefix}-date-${tx.id}`} data-testid={`${testIdPrefix}-date`} className={`whitespace-nowrap ${CELL} max-sm:text-xs max-sm:text-muted-foreground`}>
                 {formatTanggalPendek(tx.createdAt)}
               </td>
-              <td data-testid={`${testIdPrefix}-description`} className={`${CELL} max-sm:col-span-2 max-sm:row-start-2 max-sm:font-semibold`}>
+              <td id={`${testIdPrefix}-description-${tx.id}`} data-testid={`${testIdPrefix}-description`} className={`${CELL} max-sm:col-span-2 max-sm:row-start-2 max-sm:font-semibold`}>
                 {tx.description}
               </td>
               <td
-                data-testid={`${testIdPrefix}-amount`}
+                id={`${testIdPrefix}-amount-${tx.id}`} data-testid={`${testIdPrefix}-amount`}
                 className={`whitespace-nowrap text-right font-semibold ${CELL} max-sm:row-start-1 max-sm:col-start-2 ${tx.type === "credit" ? "text-success" : "text-danger"}`}
               >
                 <span className="sr-only">{tx.type === "credit" ? "Masuk " : "Keluar "}</span>
@@ -63,13 +63,13 @@ export default function TransactionTable({
                 {formatRupiah(tx.amount)}
               </td>
               <td
-                data-testid={`${testIdPrefix}-balance`}
+                id={`${testIdPrefix}-balance-${tx.id}`} data-testid={`${testIdPrefix}-balance`}
                 className={`whitespace-nowrap text-right ${CELL} max-sm:col-start-2 max-sm:row-start-3 max-sm:text-xs max-sm:before:text-muted-foreground max-sm:before:content-['Saldo_']`}
               >
                 {formatRupiah(tx.balanceAfter)}
               </td>
               <td
-                data-testid={`${testIdPrefix}-reference`}
+                id={`${testIdPrefix}-reference-${tx.id}`} data-testid={`${testIdPrefix}-reference`}
                 className={`whitespace-nowrap font-mono text-xs ${CELL} max-sm:col-start-1 max-sm:row-start-3 max-sm:text-muted-foreground`}
               >
                 {tx.reference}
