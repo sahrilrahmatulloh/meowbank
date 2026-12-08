@@ -87,9 +87,9 @@ export default function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} data-testid="login-form" className="space-y-4 rounded-2xl border border-border bg-card p-6">
+    <form noValidate onSubmit={onSubmit} id="login-form" data-testid="login-form" className="space-y-4 rounded-2xl border border-border bg-card p-6">
       {formError && (
-        <p role="alert" data-testid="login-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
+        <p role="alert" id="login-error" data-testid="login-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
           {formError}
         </p>
       )}
@@ -133,7 +133,7 @@ export default function LoginForm({ next }: { next: string }) {
           />
           <button
             type="button"
-            data-testid="login-password-toggle"
+            id="login-password-toggle" data-testid="login-password-toggle"
             aria-controls="login-password"
             aria-pressed={showPassword}
             onClick={() => setShowPassword((v) => !v)}
@@ -152,7 +152,7 @@ export default function LoginForm({ next }: { next: string }) {
 
       <button
         type="submit"
-        data-testid="login-submit"
+        id="login-submit" data-testid="login-submit"
         disabled={pending}
         aria-busy={pending}
         className="w-full rounded-full bg-primary px-4 py-3 font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-70"

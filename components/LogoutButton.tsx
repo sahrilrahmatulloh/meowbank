@@ -19,7 +19,7 @@ export default function LogoutButton({ className }: { className?: string }) {
   }
 
   return (
-    <button type="button" data-testid="header-logout" onClick={onClick} disabled={pending} className={className}>
+    <button type="button" id="header-logout" data-testid="header-logout" onClick={onClick} disabled={pending} className={className}>
       <LogOut aria-hidden="true" className="h-4 w-4" />
       {pending ? "Keluar…" : "Keluar"}
     </button>

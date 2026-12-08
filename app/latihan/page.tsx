@@ -29,7 +29,7 @@ export default function ScenariosPage() {
             <ul className="flex flex-wrap gap-2 text-sm">
               {SCENARIOS.map((s) => (
                 <li key={s.id}>
-                  <a href={`#${scenarioAnchor(s.id)}`} data-testid="scenarios-toc-link" className="inline-block rounded-full border border-border px-3 py-1 font-mono hover:bg-muted">
+                  <a href={`#${scenarioAnchor(s.id)}`} id={`scenarios-toc-link-${scenarioAnchor(s.id)}`} data-testid="scenarios-toc-link" className="inline-block rounded-full border border-border px-3 py-1 font-mono hover:bg-muted">
                     {s.id}
                   </a>
                 </li>
@@ -50,7 +50,7 @@ export default function ScenariosPage() {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-primary px-2.5 py-0.5 font-mono text-xs font-bold text-primary-foreground">{s.id}</span>
-                  <span data-testid="scenario-level" className="rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold">
+                  <span id={`scenario-level-${scenarioAnchor(s.id)}`} data-testid="scenario-level" className="rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold">
                     {s.level}
                   </span>
                 </div>

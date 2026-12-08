@@ -24,25 +24,25 @@ export default function HomePage() {
             <h1 id="home-title" data-testid="home-title" className="text-4xl font-extrabold sm:text-5xl">
               Meow<span className="text-accent">Bank</span>, bank digital tiruan untuk latihan testing
             </h1>
-            <p data-testid="home-intro" className="max-w-2xl text-lg text-muted-foreground">
+            <p id="home-intro" data-testid="home-intro" className="max-w-2xl text-lg text-muted-foreground">
               Coba alur yang lazim di aplikasi bank: masuk, cek saldo, transfer, dan mutasi. Semua uang, rekening, dan
               data di sini fiktif, jadi aman diuji sesuka hati. Setiap login mendapat data sandbox sendiri.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/masuk"
-                data-testid="home-login"
+                id="home-login" data-testid="home-login"
                 className="rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover"
               >
                 Masuk dengan akun demo
               </Link>
-              <Link href="/latihan" data-testid="home-scenarios" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+              <Link href="/latihan" id="home-scenarios" data-testid="home-scenarios" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
               Skenario latihan
             </Link>
-            <Link href="/api/docs" data-testid="home-api-docs" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+            <Link href="/api/docs" id="home-api-docs" data-testid="home-api-docs" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
                 Dokumentasi API
               </Link>
-              <a href={BELAJARAUTOMATION_URL} data-testid="home-belajarautomation" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+              <a href={BELAJARAUTOMATION_URL} id="home-belajarautomation" data-testid="home-belajarautomation" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
                 Materi di belajarautomation
               </a>
             </div>

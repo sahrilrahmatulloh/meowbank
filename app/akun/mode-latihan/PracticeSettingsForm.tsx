@@ -65,7 +65,7 @@ export default function PracticeSettingsForm({
   }
 
   return (
-    <form onSubmit={save} data-testid="practice-form" className="space-y-4">
+    <form onSubmit={save} id="practice-form" data-testid="practice-form" className="space-y-4">
       <fieldset className="space-y-3">
         <legend className="sr-only">Mode yang aktif</legend>
         {options.map((o) => (
@@ -92,7 +92,7 @@ export default function PracticeSettingsForm({
       </fieldset>
       <button
         type="submit"
-        data-testid="practice-save"
+        id="practice-save" data-testid="practice-save"
         disabled={saving}
         aria-busy={saving}
         className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-70"
@@ -103,7 +103,7 @@ export default function PracticeSettingsForm({
         {status && (
           <p
             role={status.kind === "error" ? "alert" : "status"}
-            data-testid="practice-status"
+            id="practice-status" data-testid="practice-status"
             className={
               status.kind === "success"
                 ? "rounded-lg bg-success-soft p-3 font-medium text-success"

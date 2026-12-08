@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/masuk">) {
             <h1 id="login-title" data-testid="login-title" className="text-3xl font-extrabold">Masuk</h1>
           </div>
           {notice && (
-            <p role="status" data-testid="login-notice" className="rounded-lg border border-border bg-muted p-3">
+            <p role="status" id="login-notice" data-testid="login-notice" className="rounded-lg border border-border bg-muted p-3">
               {notice}
             </p>
           )}

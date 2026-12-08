@@ -31,7 +31,7 @@
 - Sebelum commit, pastikan `git status` tidak memuat `.env.local` atau file rahasia lain.
 
 ## Ramah test (PRD 5.1, 5.2)
-- Elemen interaktif punya label aksesibel; elemen penting punya `data-testid` stabil berpola `bagian-elemen` (mis. `login-submit`).
+- Elemen interaktif punya label aksesibel; elemen penting punya `data-testid` stabil berpola `bagian-elemen` (mis. `login-submit`) **dan `id` dengan nilai sama**. Elemen berulang dalam daftar: `id` diberi akhiran id datanya (mis. `payee-item-pye_kimi_01`). `tests/e2e/element-ids.spec.ts` menjaga aturan ini.
 - Responsif mulai 360px, mode terang dan gelap, lulus axe tanpa pelanggaran critical dan serious.
 - Tanpa animasi yang mengganggu automation; ikuti `prefers-reduced-motion`.
 

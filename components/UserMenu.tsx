@@ -2,7 +2,7 @@
 
 import { ChevronDown, Settings } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useDismiss } from "@/lib/use-dismiss";
 import LogoutButton from "./LogoutButton";
@@ -13,7 +13,7 @@ const itemClass = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left
 /** Avatar dengan menu Profil dan Keluar. Tutup dengan Escape atau klik di luar. */
 export default function UserMenu({ username, name, accountNumber }: { username: string; name: string; accountNumber: string }) {
   const [open, setOpen] = useState(false);
-  const menuId = useId();
+  const menuId = "user-menu";
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -24,7 +24,7 @@ export default function UserMenu({ username, name, accountNumber }: { username: 
       <button
         ref={button}
         type="button"
-        data-testid="header-user-menu"
+        id="header-user-menu" data-testid="header-user-menu"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((v) => !v)}
@@ -32,7 +32,7 @@ export default function UserMenu({ username, name, accountNumber }: { username: 
       >
         <UserAvatar username={username} size={32} testId="header-avatar" />
         <span className="sr-only">Menu akun, masuk sebagai </span>
-        <span data-testid="header-user-name" className="truncate text-sm font-semibold">
+        <span id="header-user-name" data-testid="header-user-name" className="truncate text-sm font-semibold">
           {name}
         </span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -50,7 +50,7 @@ export default function UserMenu({ username, name, accountNumber }: { username: 
               <p className="font-mono text-sm text-muted-foreground">{accountNumber}</p>
             </div>
           </div>
-          <Link href="/akun/pengaturan" data-testid="user-menu-settings" onClick={close} className={itemClass}>
+          <Link href="/akun/pengaturan" id="user-menu-settings" data-testid="user-menu-settings" onClick={close} className={itemClass}>
             <Settings aria-hidden="true" className="h-4 w-4" />
             Profil dan Pengaturan
           </Link>

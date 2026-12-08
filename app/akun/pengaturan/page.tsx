@@ -36,7 +36,7 @@ export default async function SettingsPage() {
           {rows.map((row) => (
             <div key={row.testId} className="flex flex-wrap justify-between gap-2 px-4 py-3">
               <dt className="text-muted-foreground">{row.label}</dt>
-              <dd data-testid={row.testId} className="font-semibold">
+              <dd id={row.testId} data-testid={row.testId} className="font-semibold">
                 {row.value}
               </dd>
             </div>
@@ -50,8 +50,8 @@ export default async function SettingsPage() {
         <p>
           Semua perubahan kamu tersimpan di sandbox milik sesi login ini saja. Sandbox dihapus otomatis 24 jam setelah aktivitas
           terakhir (sekitar{" "}
-          <span data-testid="sandbox-expires-at">{formatTanggalWaktu(me.sandbox.expiresAt)}</span>). Versi data awal:{" "}
-          <span data-testid="sandbox-seed-version" className="font-mono">{me.sandbox.seedVersion}</span>.
+          <span id="sandbox-expires-at" data-testid="sandbox-expires-at">{formatTanggalWaktu(me.sandbox.expiresAt)}</span>). Versi data awal:{" "}
+          <span id="sandbox-seed-version" data-testid="sandbox-seed-version" className="font-mono">{me.sandbox.seedVersion}</span>.
         </p>
         <ResetSandbox />
       </section>

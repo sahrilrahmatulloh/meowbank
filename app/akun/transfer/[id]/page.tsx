@@ -41,31 +41,31 @@ export default async function TransferReceiptPage({ params }: PageProps<"/akun/t
       <h1 id="page-title" data-testid="page-title" className="text-2xl font-bold">
         Bukti Transfer
       </h1>
-      <p role="status" data-testid="receipt-status" className="rounded-lg bg-success-soft p-3 font-semibold text-success">
+      <p role="status" id="receipt-status" data-testid="receipt-status" className="rounded-lg bg-success-soft p-3 font-semibold text-success">
         Transfer berhasil
       </p>
-      <dl data-testid="receipt" className="divide-y divide-border rounded-xl border border-border bg-card px-4">
+      <dl id="receipt" data-testid="receipt" className="divide-y divide-border rounded-xl border border-border bg-card px-4">
         {rows.map(([label, value, testId]) => (
           <div key={testId} className="flex flex-wrap justify-between gap-2 py-3">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd data-testid={testId} className="font-semibold">
+            <dd id={testId} data-testid={testId} className="font-semibold">
               {value}
             </dd>
           </div>
         ))}
       </dl>
       <div className="flex flex-wrap gap-3">
-        <Link href="/akun/transfer" data-testid="receipt-new-transfer" className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover">
+        <Link href="/akun/transfer" id="receipt-new-transfer" data-testid="receipt-new-transfer" className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover">
           Transfer lagi
         </Link>
-        <Link href="/akun/mutasi" data-testid="receipt-see-mutasi" className="rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted">
+        <Link href="/akun/mutasi" id="receipt-see-mutasi" data-testid="receipt-see-mutasi" className="rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted">
           Lihat mutasi
         </Link>
         {/* Unduh lewat API yang sama (cookie sesi); PDF berlabel demo dan berwatermark. */}
         <a
           href={`/api/v1/transfers/${transfer.id}/receipt`}
           download={`bukti-transfer-${transfer.reference}.pdf`}
-          data-testid="receipt-download"
+          id="receipt-download" data-testid="receipt-download"
           className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted"
         >
           <Download aria-hidden="true" className="h-4 w-4" /> Unduh bukti (PDF)

@@ -152,6 +152,23 @@ npm run test:e2e:report           # buka laporan HTML
 - Kartu "Materi terkait" di setiap halaman utama memakai `lib/learning-links.ts`. Hanya halaman yang sudah bisa dibuka yang ditautkan (saat ini halaman kursus, karena lesson satuan belum dirilis).
 - `npm run check:links` memeriksa semua tautan ke belajarautomation masih 200. Tidak dijalankan di CI karena bergantung pada situs luar.
 
+### `id` dan `data-testid`
+Setiap elemen penting punya **`id` dan `data-testid` dengan nilai sama**, jadi bisa dipilih dengan `#login-username` (Selenium, Katalon, Robot Framework, Appium WebView) maupun `[data-testid="login-username"]` / `getByTestId("login-username")` (Playwright, Cypress).
+
+Elemen yang berulang dalam daftar memakai `data-testid` yang sama, sedangkan `id`-nya diberi akhiran id datanya agar tetap unik di halaman:
+
+| `data-testid` | `id` | Contoh |
+|---|---|---|
+| `mutasi-row`, `mutasi-date`, `mutasi-description`, `mutasi-amount`, `mutasi-balance`, `mutasi-reference` | `<testid>-<id transaksi>` | `mutasi-row-trx_kimi_040` |
+| `recent-row` dan sel-selnya (Beranda akun) | `<testid>-<id transaksi>` | `recent-amount-trx_kimi_040` |
+| `payee-item`, `payee-nickname`, `payee-owner`, `payee-bank`, `payee-account`, `payee-transfer`, `payee-edit`, `payee-delete` | `<testid>-<id penerima>` | `payee-delete-pye_kimi_01` |
+| `notification-item` | `notification-item-<id notifikasi>` | `notification-item-ntf_welcome` |
+| `related-learning-link` | `related-learning-link-<id materi>` | `related-learning-link-playwright` |
+| `scenarios-toc-link`, `scenario-level` | `<testid>-skn-xx` | `scenario-level-skn-03` |
+| `scenario-card` | `skn-xx` (anchor yang dirujuk belajarautomation) | `skn-03` |
+
+`tests/e2e/element-ids.spec.ts` memastikan setiap elemen ber-`data-testid` punya `id` dan tidak ada `id` ganda di halaman mana pun.
+
 ### `data-testid`
 | Bagian | `data-testid` |
 |---|---|

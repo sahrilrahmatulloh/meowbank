@@ -86,14 +86,14 @@ export default function OtpForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} data-testid="otp-form" aria-labelledby="otp-title" className="space-y-4 rounded-2xl border border-border bg-card p-5">
+    <form noValidate onSubmit={submit} id="otp-form" data-testid="otp-form" aria-labelledby="otp-title" className="space-y-4 rounded-2xl border border-border bg-card p-5">
       <h2 id="otp-title" className="text-lg font-bold">
         {title}
       </h2>
       <p className="text-muted-foreground">{description}</p>
       <p className="rounded-lg bg-muted p-3">
         Kode OTP demo:{" "}
-        <strong data-testid="otp-demo-code" className="font-mono text-lg">
+        <strong id="otp-demo-code" data-testid="otp-demo-code" className="font-mono text-lg">
           {OTP_DEMO_CODE}
         </strong>
         <span className="block text-sm text-muted-foreground">Bank demo: tidak ada SMS atau email yang dikirim.</span>
@@ -125,7 +125,7 @@ export default function OtpForm({
           </p>
         )}
         {notice && (
-          <p role="status" data-testid="otp-notice" className="text-sm font-medium text-success">
+          <p role="status" id="otp-notice" data-testid="otp-notice" className="text-sm font-medium text-success">
             {notice}
           </p>
         )}
@@ -134,7 +134,7 @@ export default function OtpForm({
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          data-testid="otp-submit"
+          id="otp-submit" data-testid="otp-submit"
           disabled={pending}
           aria-busy={pending}
           className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-70"
@@ -143,14 +143,14 @@ export default function OtpForm({
         </button>
         <button
           type="button"
-          data-testid="otp-resend"
+          id="otp-resend" data-testid="otp-resend"
           onClick={resend}
           disabled={!expired || pending}
           className="rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted disabled:opacity-60"
         >
           Kirim ulang
         </button>
-        <button type="button" data-testid="otp-cancel" onClick={onCancel} disabled={pending} className="rounded-lg px-4 py-2.5 font-semibold underline">
+        <button type="button" id="otp-cancel" data-testid="otp-cancel" onClick={onCancel} disabled={pending} className="rounded-lg px-4 py-2.5 font-semibold underline">
           Batal
         </button>
       </div>

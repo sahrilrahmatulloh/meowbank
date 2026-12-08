@@ -15,10 +15,10 @@ export default function ApiDocsPage() {
     <>
       <PublicHeader />
       <main id="konten" className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-10">
-        <h1 data-testid="api-docs-title" className="text-3xl font-bold">
+        <h1 id="api-docs-title" data-testid="api-docs-title" className="text-3xl font-bold">
           Dokumentasi API
         </h1>
-        <div data-testid="api-docs-intro" className="space-y-3 rounded-2xl border border-border bg-card p-5">
+        <div id="api-docs-intro" data-testid="api-docs-intro" className="space-y-3 rounded-2xl border border-border bg-card p-5">
           <p>
             Semua fitur MeowBank tersedia lewat REST API di <code>/api/v1</code>, dan antarmuka web memakai API yang sama. Spesifikasi lengkap
             (OpenAPI 3.1) bisa dicoba langsung di bawah: panggil <code>POST /auth/login</code> dengan akun demo dan password{" "}
@@ -45,12 +45,12 @@ export default function ApiDocsPage() {
           <div className="flex flex-wrap gap-3">
             <a
               href="/api/openapi.json"
-              data-testid="api-docs-openapi-link"
+              id="api-docs-openapi-link" data-testid="api-docs-openapi-link"
               className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-muted"
             >
               <FileJson aria-hidden="true" className="h-4 w-4" /> Unduh openapi.json
             </a>
-            <Link href="/latihan" data-testid="api-docs-scenarios-link" className="inline-flex items-center rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
+            <Link href="/latihan" id="api-docs-scenarios-link" data-testid="api-docs-scenarios-link" className="inline-flex items-center rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
               Lihat skenario latihan
             </Link>
           </div>
