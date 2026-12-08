@@ -1,10 +1,18 @@
 # MEOWBANK
 ## Product Requirements Document (PRD)
-**Versi:** 0.1  
+**Versi:** 0.2  
 **Status:** Draft untuk didiskusikan  
 **Platform:** Web Application (responsif) dan REST API  
 **Target Pengguna:** Pemula sampai menengah yang belajar QA manual, automation UI, dan API testing  
 **Produk induk:** belajarautomation.com
+
+### Perubahan di Versi 0.2
+- Tambah FR-12 Notifikasi (permintaan pemilik, 8 Desember 2026).
+- FR-05: aturan transfer yang sebelumnya belum tertulis (hasil audit AUD-06 dan AUD-13). FR-10: `GET /payees/{id}`.
+- FR-10: spesifikasi OpenAPI dan Swagger UI (Tahap 4). FR-11: halaman Skenario Latihan dan tautan materi (Tahap 6).
+- FR-03: alur OTP lewat API untuk login dan transfer. FR-10: endpoint bukti PDF, detail transaksi, unduh CSV, dan kirim ulang OTP.
+- FR-02: setiap akun demo punya foto profil karakter sendiri.
+- FR-07 dan FR-09 dikerjakan lebih awal bersama Tahap 2.
 
 ### Perubahan di Versi 0.1
 - Draf pertama: lingkup MVP, fitur, API, mode latihan, dan keputusan yang masih terbuka.
@@ -84,6 +92,7 @@ Antarmuka berbahasa Indonesia. Endpoint, nama field, dan kode error API berbahas
 | `mendung` | Respons lambat (sekitar 3 detik) di setiap aksi, untuk latihan wait |
 
   Semua akun memakai password demo yang sama dan tertulis di halaman Masuk, mis. `meow123`.
+- Setiap akun demo punya foto profil karakter kucing sendiri, tampil di header, menu akun, profil, dan daftar akun demo.
 - Password salah 3 kali berturut-turut mengunci login akun tersebut selama 5 menit dalam sesinya. Reset data (FR-08) membuka kunci.
 - Validasi: username dan password wajib diisi, dengan pesan error per field.
 - Sesi berakhir setelah 30 menit tanpa aktivitas, lalu pengguna diarahkan ke halaman Masuk dengan pesan sesi berakhir.
@@ -93,6 +102,8 @@ Antarmuka berbahasa Indonesia. Endpoint, nama field, dan kode error API berbahas
 - Kode OTP demo selalu **`123456`** dan tertulis di layar ("Kode OTP demo: 123456"). Tidak ada SMS atau email.
 - OTP kedaluwarsa setelah 60 detik, dengan hitung mundur dan tombol "Kirim ulang".
 - 3 kali kode salah membatalkan proses dan meminta pengguna mengulang.
+- API login: `POST /auth/login` menjawab `{ otpRequired, otpToken, expiresIn }`, lalu `POST /auth/otp` dengan `{ otpToken, code }`. Kirim ulang: `POST /auth/otp/resend`.
+- API transfer: permintaan pertama `POST /transfers` di atas Rp1.000.000 menjawab `202` dengan `otpToken` tanpa mengubah data; kirim ulang data yang sama beserta `otpToken` dan `otpCode`. OTP terikat ke data transfer tersebut.
 
 ## FR-04 — Beranda Akun
 - Nama pemilik, nomor rekening demo, dan **saldo** dalam format Rupiah (mis. Rp12.500.000).
@@ -114,7 +125,10 @@ Antarmuka berbahasa Indonesia. Endpoint, nama field, dan kode error API berbahas
   - Batas harian Rp50.000.000 per akun.
   - Saldo tidak cukup (termasuk biaya) ditolak.
   - Tidak bisa transfer ke rekening sendiri.
-  - Nominal hanya angka bulat; input otomatis diberi pemisah ribuan.
+  - Nominal hanya angka bulat dan lebih dari 0; input otomatis diberi pemisah ribuan.
+  - Batas harian dihitung dari nominal saja (tanpa biaya), per hari kalender WIB.
+  - Rekening tujuan boleh milik akun yang login-nya terkunci (`domino`); yang terkunci hanya login-nya.
+  - Di mutasi, nominal dan biaya transfer dicatat sebagai dua baris dengan nomor referensi yang sama.
 - Tombol kirim terkunci setelah diklik sekali agar transfer tidak terkirim ganda.
 
 ## FR-06 — Mutasi
@@ -155,19 +169,31 @@ Pengaturan khusus latihan testing, aktif per sandbox:
 | GET | `/accounts/{number}` | Cek rekening (nama pemilik) |
 | GET | `/transactions` | Mutasi dengan filter dan pagination |
 | POST | `/transfers` | Buat transfer (wajib header `Idempotency-Key`) |
-| GET | `/transfers/{id}` | Detail dan bukti transfer |
+| GET | `/transfers/{id}`, `/transfers/{id}/receipt` | Detail dan bukti transfer (PDF) |
+| GET | `/transactions/{id}`, `/transactions/export` | Detail transaksi, unduh mutasi CSV |
+| POST | `/auth/otp/resend` | Kirim ulang OTP |
 | GET, POST | `/payees` | Daftar dan tambah penerima |
-| PATCH, DELETE | `/payees/{id}` | Ubah dan hapus penerima |
+| GET, PATCH, DELETE | `/payees/{id}` | Detail, ubah, dan hapus penerima |
 | POST | `/sandbox/reset` | Reset data |
 | GET, PUT | `/sandbox/settings` | Mode latihan |
+| GET, PATCH, POST | `/notifications`, `/notifications/{id}`, `/notifications/read-all` | Notifikasi (FR-12) |
 
 - Kode status konsisten: 200, 201, 204, 400 (validasi, dengan daftar error per field), 401, 403, 404, 409 (konflik, mis. nama panggilan sudah dipakai), 422 (aturan bisnis, mis. saldo tidak cukup), 429 (rate limit), dan 500 (hanya di mode error acak).
 - Format error seragam: `{ "error": { "code": "INSUFFICIENT_BALANCE", "message": "Saldo tidak cukup.", "fields": {...} } }`.
-- Dokumentasi **OpenAPI** di `/api/docs` (Swagger UI), lengkap dengan contoh request dan response.
+- Dokumentasi **OpenAPI** di `/api/docs` (Swagger UI), lengkap dengan contoh request dan response. Spesifikasi mentah di `/api/openapi.json`; test memastikan semua route terdokumentasi dan respons cocok dengan schema.
+
+## FR-12 — Notifikasi
+- Ikon lonceng di header dengan badge jumlah notifikasi yang belum dibaca.
+- Transfer yang berhasil membuat notifikasi berisi nominal, penerima, dan nomor referensi, yang menautkan ke bukti transfer.
+- Data awal berisi dua notifikasi sambutan yang belum dibaca.
+- Tandai satu atau semua notifikasi sebagai dibaca. Notifikasi tersimpan di sandbox dan kembali ke data awal saat reset.
+- API: `GET /notifications`, `PATCH /notifications/{id}`, `POST /notifications/read-all`.
 
 ## FR-11 — Integrasi dengan belajarautomation
 - Lesson dan challenge di belajarautomation dapat merujuk skenario MeowBank, mis. "Automasi alur transfer dengan Playwright" atau "Uji API mutasi dengan pagination".
 - MeowBank menautkan kembali ke materi terkait. Tidak ada login atau data bersama antara kedua situs di v1.
+- Halaman **Skenario Latihan** (`/latihan`) berisi skenario dengan id tetap (`SKN-01` dan seterusnya) dan anchor (`/latihan#skn-03`) yang bisa dirujuk lesson dan challenge. Id tidak pernah diubah atau dipakai ulang.
+- Setiap halaman utama menampilkan "Materi terkait di belajarautomation". Daftar tautan ada di `lib/learning-links.ts` dan diperiksa dengan `npm run check:links`.
 - Perubahan PRD belajarautomation untuk integrasi ini dibahas terpisah.
 
 ---

@@ -1,0 +1,51 @@
+/*
+ * Perbaikan kontras Swagger UI agar lulus axe (PRD 5.2): label method dan versi memakai warna
+ * lebih gelap dengan teks putih (rasio kontras >= 4.5:1). Dibatasi ke kontainer Swagger MeowBank.
+ */
+[data-testid="swagger-ui"] .swagger-ui .info .title small pre,
+[data-testid="swagger-ui"] .swagger-ui .info .title small.version-stamp pre {
+  color: #ffffff;
+}
+[data-testid="swagger-ui"] .swagger-ui .info .title small {
+  background: #4b5563;
+}
+[data-testid="swagger-ui"] .swagger-ui .info .title small.version-stamp {
+  background: #3f6212;
+}
+[data-testid="swagger-ui"] .swagger-ui .info a,
+[data-testid="swagger-ui"] .swagger-ui .info .url {
+  color: #1d4ed8;
+}
+[data-testid="swagger-ui"] .swagger-ui .btn.authorize {
+  border-color: #166534;
+  color: #166534;
+}
+[data-testid="swagger-ui"] .swagger-ui .btn.authorize svg {
+  fill: #166534;
+}
+[data-testid="swagger-ui"] .swagger-ui .opblock.opblock-get .opblock-summary-method { background: #1d5fa0; }
+[data-testid="swagger-ui"] .swagger-ui .opblock.opblock-post .opblock-summary-method { background: #166534; }
+[data-testid="swagger-ui"] .swagger-ui .opblock.opblock-put .opblock-summary-method { background: #9a4a00; }
+[data-testid="swagger-ui"] .swagger-ui .opblock.opblock-patch .opblock-summary-method { background: #0f6b5c; }
+[data-testid="swagger-ui"] .swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #b91c1c; }
+[data-testid="swagger-ui"] .swagger-ui .opblock .opblock-summary-method { color: #ffffff; }
+[data-testid="swagger-ui"] .swagger-ui .btn.cancel {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+[data-testid="swagger-ui"] .swagger-ui .btn.execute {
+  background: #1d5fa0;
+  border-color: #1d5fa0;
+}
+[data-testid="swagger-ui"] .swagger-ui .parameter__in,
+[data-testid="swagger-ui"] .swagger-ui .parameter__deprecated {
+  color: #4b5563;
+}
+[data-testid="swagger-ui"] .swagger-ui .download-contents {
+  background: #4b5563;
+}
+/* Warna angka/boolean di blok JSON (gaya inline dari penyorot sintaks) terlalu gelap di latar #333. */
+[data-testid="swagger-ui"] .swagger-ui .microlight span[style*="211, 99, 99"],
+[data-testid="swagger-ui"] .swagger-ui .microlight span[style*="d36363"] {
+  color: #f08a8a !important;
+}
