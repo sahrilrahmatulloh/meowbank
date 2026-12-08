@@ -5,16 +5,19 @@ import { randomUUID } from "node:crypto";
 import { addDays, daysBetween, isValidDateKey, wibDateKey } from "@/lib/dates";
 import {
   ACCOUNT_NUMBER_PATTERN,
+  BANK_NAMES,
   DAILY_TRANSFER_LIMIT,
-  FEE_MEOWBANK,
   NOTE_MAX_LENGTH,
+  OTP_THRESHOLD,
   TRANSFER_MAX,
   TRANSFER_MESSAGES,
   TRANSFER_MIN,
+  transferFee,
 } from "@/lib/transfer-rules";
 import { mutateSandbox, type Session } from "./auth";
-import { errors, type FieldErrors } from "./errors";
+import { ApiError, errors, type FieldErrors } from "./errors";
 import { addTransferNotification } from "./notifications";
+import { createOtpChallenge, validateOtpCode, verifyOtp, type OtpIssued } from "./otp";
 import { isBugActive } from "./practice";
 import { findAccount, makeReference, type BankCode, type Counterparty, type Transaction, type Transfer } from "./seed";
 
@@ -27,9 +30,8 @@ export function lookupAccount(accountNumber: string, bankCodeRaw: string | null 
   const fields: FieldErrors = {};
   if (!ACCOUNT_NUMBER_PATTERN.test(value)) fields.accountNumber = TRANSFER_MESSAGES.accountFormat;
   const bankCode = bankCodeRaw === null || bankCodeRaw === "" ? "MEOW" : bankCodeRaw;
-  if (bankCode !== "MEOW" && bankCode !== "FISH") fields.bankCode = "Bank harus MEOW (MeowBank) atau FISH (FishBank).";
+  if (bankCode !== "MEOW" && bankCode !== "FISH") fields.bankCode = TRANSFER_MESSAGES.bankInvalid;
   if (Object.keys(fields).length > 0) throw errors.validation(fields);
-  // Cek rekening FishBank sudah bisa (untuk penerima favorit); transfer ke FishBank menyusul di Tahap 3.
   const account = findAccount(value, bankCode as BankCode);
   if (!account) throw errors.accountNotFound(404);
   return account;
@@ -40,14 +42,27 @@ export function lookupAccount(accountNumber: string, bankCodeRaw: string | null 
 // ---------------------------------------------------------------------------
 
 export interface TransferInput {
+  bankCode: BankCode;
   accountNumber: string;
   amount: number;
   note: string | null;
 }
 
-export function validateTransferInput(body: unknown, truncateLongNote = false): TransferInput {
+/** Data OTP opsional di body transfer (langkah kedua untuk nominal di atas Rp1.000.000). */
+interface TransferOtp {
+  otpToken: string;
+  otpCode: string;
+}
+
+export function validateTransferInput(body: unknown, truncateLongNote = false): TransferInput & { otp: TransferOtp | null } {
   const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const fields: FieldErrors = {};
+
+  let bankCode: BankCode = "MEOW";
+  if (input.bankCode !== undefined && input.bankCode !== null && input.bankCode !== "") {
+    if (input.bankCode === "MEOW" || input.bankCode === "FISH") bankCode = input.bankCode;
+    else fields.bankCode = TRANSFER_MESSAGES.bankInvalid;
+  }
 
   const accountNumber = typeof input.accountNumber === "string" ? input.accountNumber.trim() : "";
   if (!accountNumber) fields.accountNumber = TRANSFER_MESSAGES.accountRequired;
@@ -65,11 +80,25 @@ export function validateTransferInput(body: unknown, truncateLongNote = false): 
     else note = input.note.trim().slice(0, NOTE_MAX_LENGTH) || null;
   }
 
+  // otpToken dan otpCode harus dikirim berpasangan.
+  let otp: TransferOtp | null = null;
+  const hasToken = typeof input.otpToken === "string" && input.otpToken.trim() !== "";
+  if (hasToken || input.otpCode !== undefined) {
+    if (!hasToken) fields.otpToken = "otpToken wajib diisi bersama otpCode.";
+    try {
+      const otpCode = validateOtpCode(input.otpCode, "otpCode");
+      if (hasToken) otp = { otpToken: (input.otpToken as string).trim(), otpCode };
+    } catch (error) {
+      if (error instanceof ApiError && error.fields) Object.assign(fields, error.fields);
+      else throw error;
+    }
+  }
+
   if (Object.keys(fields).length > 0) throw errors.validation(fields);
-  return { accountNumber, amount: rawAmount as number, note };
+  return { bankCode, accountNumber, amount: rawAmount as number, note, otp };
 }
 
-/** Jumlah nominal transfer keluar hari ini (WIB), untuk batas harian. */
+/** Jumlah nominal transfer keluar hari ini (WIB), untuk batas harian. Biaya tidak dihitung. */
 export function dailyTransferUsed(session: Session, now = Date.now()): number {
   const today = wibDateKey(now);
   return session.data.transfers.filter((t) => wibDateKey(t.createdAt) === today).reduce((sum, t) => sum + t.amount, 0);
@@ -77,21 +106,28 @@ export function dailyTransferUsed(session: Session, now = Date.now()): number {
 
 const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7e]{1,100}$/;
 
-export async function createTransfer(
-  session: Session,
-  body: unknown,
-  idempotencyKey: string | null,
-): Promise<{ transfer: Transfer; replayed: boolean }> {
+export type TransferResult =
+  | { kind: "created"; transfer: Transfer }
+  | { kind: "replayed"; transfer: Transfer }
+  | ({ kind: "otp-required" } & OtpIssued);
+
+/**
+ * Buat transfer (FR-05). Nominal di atas Rp1.000.000 butuh dua langkah (FR-03):
+ * 1. Kirim tanpa OTP -> `otp-required` dengan otpToken; belum ada yang berubah.
+ * 2. Kirim ulang data yang sama + `otpToken` + `otpCode` -> transfer dibuat.
+ */
+export async function createTransfer(session: Session, body: unknown, idempotencyKey: string | null): Promise<TransferResult> {
   const key = idempotencyKey?.trim() ?? "";
   if (!IDEMPOTENCY_KEY_PATTERN.test(key)) throw errors.idempotencyKeyRequired();
 
   // BUG-05 (Mode Latihan)
-  const input = validateTransferInput(body, isBugActive(session, "BUG-05"));
+  const { otp, ...input } = validateTransferInput(body, isBugActive(session, "BUG-05"));
+  // Sidik data transfer tanpa OTP: dipakai untuk idempotensi dan untuk mengikat OTP ke transfer ini.
   const fingerprint = JSON.stringify(input);
 
   // Di bawah kunci sandbox: transfer bersamaan diproses bergiliran dengan saldo terbaru (AUD-01),
   // dan kunci idempotensi yang sama tidak bisa membuat dua transfer (AUD-02).
-  return mutateSandbox(session, () => {
+  return mutateSandbox(session, async (): Promise<TransferResult> => {
     const data = session.data;
 
     // Permintaan ulang dengan kunci yang sama tidak membuat transfer kedua (FR-10).
@@ -99,16 +135,16 @@ export async function createTransfer(
     if (previous) {
       if (previous.fingerprint !== fingerprint) throw errors.idempotencyKeyReused();
       const existing = data.transfers.find((t) => t.id === previous.transferId);
-      if (existing) return { transfer: existing, replayed: true };
+      if (existing) return { kind: "replayed", transfer: existing };
     }
 
-    const recipient = findAccount(input.accountNumber, "MEOW");
+    const recipient = findAccount(input.accountNumber, input.bankCode);
     if (!recipient) throw errors.accountNotFound(422);
-    if (recipient.accountNumber === data.profile.accountNumber) {
+    if (input.bankCode === "MEOW" && recipient.accountNumber === data.profile.accountNumber) {
       throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
     }
 
-    const fee = FEE_MEOWBANK;
+    const fee = transferFee(input.bankCode);
     const total = input.amount + fee;
     // BUG-03 (Mode Latihan)
     const belowMin = isBugActive(session, "BUG-03") ? input.amount <= TRANSFER_MIN : input.amount < TRANSFER_MIN;
@@ -119,13 +155,24 @@ export async function createTransfer(
     if (dailyTransferUsed(session, now) + input.amount > DAILY_TRANSFER_LIMIT) {
       throw errors.rule("DAILY_LIMIT_EXCEEDED", TRANSFER_MESSAGES.dailyLimit, "amount");
     }
+    // Saldo harus cukup untuk nominal + biaya (FR-05).
     if (total > data.balance) throw errors.rule("INSUFFICIENT_BALANCE", TRANSFER_MESSAGES.insufficientBalance, "amount");
+
+    // OTP diperiksa setelah semua aturan lolos, agar OTP tidak terbuang untuk transfer yang pasti ditolak.
+    if (input.amount > OTP_THRESHOLD) {
+      if (!otp) {
+        const issued = await createOtpChallenge({ purpose: "transfer", username: session.username, sandboxId: session.sandboxId, fingerprint });
+        return { kind: "otp-required", ...issued };
+      }
+      await verifyOtp(otp.otpToken, otp.otpCode, "transfer", { sandboxId: session.sandboxId, fingerprint });
+    }
 
     const sequence = data.nextSequence++;
     const createdAt = new Date(now).toISOString();
     const reference = makeReference(now, sequence);
     const balanceAfter = data.balance - total;
     const from: Counterparty = { name: data.profile.name, accountNumber: data.profile.accountNumber, bankCode: "MEOW" };
+    const bankSuffix = input.bankCode === "FISH" ? " (FishBank)" : "";
 
     const transfer: Transfer = {
       id: `trf_${randomUUID()}`,
@@ -148,7 +195,7 @@ export async function createTransfer(
         reference,
         type: "debit",
         amount: input.amount,
-        description: `Transfer ke ${recipient.name}${input.note ? ` - ${input.note}` : ""}`,
+        description: `Transfer ke ${recipient.name}${bankSuffix}${input.note ? ` - ${input.note}` : ""}`,
         counterparty: { ...recipient },
         balanceAfter: data.balance - input.amount,
         createdAt,
@@ -161,7 +208,7 @@ export async function createTransfer(
         reference,
         type: "debit",
         amount: fee,
-        description: `Biaya transfer ke ${recipient.name}`,
+        description: `Biaya transfer ke ${BANK_NAMES[input.bankCode]}`,
         counterparty: null,
         balanceAfter,
         createdAt,
@@ -175,7 +222,7 @@ export async function createTransfer(
     data.transactions.unshift(...lines.reverse());
     data.idempotency[key] = { fingerprint, transferId: transfer.id };
     addTransferNotification(session, transfer);
-    return { transfer, replayed: false };
+    return { kind: "created", transfer };
   });
 }
 
@@ -266,13 +313,16 @@ export function parseTransactionQuery(query: TransactionQuery, now = Date.now())
   };
 }
 
-export function listTransactions(session: Session, query: TransactionQuery, now = Date.now()): TransactionPage {
-  const { page, pageSize, filters } = parseTransactionQuery(query, now);
+/**
+ * Transaksi yang cocok dengan filter, terbaru dulu (FR-06). Kata kunci dicocokkan ke keterangan
+ * dan nomor referensi (AUD-14). Urutan stabil: baris dengan waktu dan referensi sama (nominal dan
+ * biaya satu transfer) tetap pada urutan tersimpan, yaitu biaya di atas nominal.
+ */
+function filterTransactions(session: Session, filters: TransactionFilters): Transaction[] {
   const needle = filters.q?.toLowerCase();
-
   const matches = session.data.transactions.filter((tx) => {
     if (filters.type && tx.type !== filters.type) return false;
-    if (needle && !tx.description.toLowerCase().includes(needle)) return false;
+    if (needle && !tx.description.toLowerCase().includes(needle) && !tx.reference.toLowerCase().includes(needle)) return false;
     if (filters.from && filters.to) {
       const day = wibDateKey(tx.createdAt);
       // BUG-01 (Mode Latihan)
@@ -281,9 +331,12 @@ export function listTransactions(session: Session, query: TransactionQuery, now 
     }
     return true;
   });
-  // Terbaru dulu (FR-06).
-  matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.reference.localeCompare(a.reference));
+  return matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.reference.localeCompare(a.reference));
+}
 
+export function listTransactions(session: Session, query: TransactionQuery, now = Date.now()): TransactionPage {
+  const { page, pageSize, filters } = parseTransactionQuery(query, now);
+  const matches = filterTransactions(session, filters);
   const totalItems = matches.length;
   return {
     data: matches.slice((page - 1) * pageSize, page * pageSize),
@@ -296,4 +349,17 @@ export function listTransactions(session: Session, query: TransactionQuery, now 
     },
     filters,
   };
+}
+
+/** Semua transaksi sesuai filter aktif (tanpa pagination), untuk unduh CSV (FR-06). */
+export function exportTransactions(session: Session, query: TransactionQuery, now = Date.now()) {
+  const { filters } = parseTransactionQuery({ ...query, page: null, pageSize: null }, now);
+  return { filters, data: filterTransactions(session, filters) };
+}
+
+/** Detail satu transaksi (AUD-14). */
+export function getTransaction(session: Session, id: string): Transaction {
+  const transaction = session.data.transactions.find((tx) => tx.id === id);
+  if (!transaction) throw errors.transactionNotFound();
+  return transaction;
 }

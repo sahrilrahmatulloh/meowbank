@@ -10,6 +10,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Logo dibaca dari disk saat membuat PDF bukti transfer; sertakan di bundle serverless (Vercel).
+  outputFileTracingIncludes: {
+    "/api/v1/transfers/[id]/receipt": ["./public/brand/meowbank-icon.png"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

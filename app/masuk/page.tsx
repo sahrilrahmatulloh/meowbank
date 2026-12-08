@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import BrandIcon from "@/components/BrandIcon";
 import DemoAccountsTable from "@/components/DemoAccountsTable";
 import PublicHeader from "@/components/PublicHeader";
+import RelatedLearning from "@/components/RelatedLearning";
 import SiteFooter from "@/components/SiteFooter";
 import LoginForm from "./LoginForm";
 
@@ -38,6 +39,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/masuk">) {
           <h2 id="login-accounts-title" className="text-xl font-bold">Pakai akun demo</h2>
           <p className="text-sm text-muted-foreground">Ini bank demo. Jangan memakai username atau password asli milikmu.</p>
           <DemoAccountsTable caption="Daftar akun demo" />
+          <RelatedLearning context="login" />
         </section>
       </main>
       <SiteFooter />

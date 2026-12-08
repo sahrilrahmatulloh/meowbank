@@ -3,6 +3,7 @@ import Link from "next/link";
 import BrandIcon from "@/components/BrandIcon";
 import DemoAccountsTable from "@/components/DemoAccountsTable";
 import PublicHeader from "@/components/PublicHeader";
+import RelatedLearning from "@/components/RelatedLearning";
 import SiteFooter from "@/components/SiteFooter";
 import { BELAJARAUTOMATION_URL, DEMO_LABEL } from "@/lib/config";
 
@@ -35,7 +36,10 @@ export default function HomePage() {
               >
                 Masuk dengan akun demo
               </Link>
-              <Link href="/api/docs" data-testid="home-api-docs" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+              <Link href="/latihan" data-testid="home-scenarios" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+              Skenario latihan
+            </Link>
+            <Link href="/api/docs" data-testid="home-api-docs" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
                 Dokumentasi API
               </Link>
               <a href={BELAJARAUTOMATION_URL} data-testid="home-belajarautomation" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
@@ -65,6 +69,8 @@ export default function HomePage() {
           </p>
           <DemoAccountsTable />
         </section>
+
+        <RelatedLearning context="home" />
       </main>
       <SiteFooter />
     </>

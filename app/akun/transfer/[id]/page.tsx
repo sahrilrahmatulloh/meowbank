@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,9 +61,15 @@ export default async function TransferReceiptPage({ params }: PageProps<"/akun/t
         <Link href="/akun/mutasi" data-testid="receipt-see-mutasi" className="rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted">
           Lihat mutasi
         </Link>
-        <button type="button" disabled data-testid="receipt-download" className="rounded-lg border border-border px-4 py-2.5 font-semibold opacity-70">
-          Unduh bukti (PDF) — segera hadir
-        </button>
+        {/* Unduh lewat API yang sama (cookie sesi); PDF berlabel demo dan berwatermark. */}
+        <a
+          href={`/api/v1/transfers/${transfer.id}/receipt`}
+          download={`bukti-transfer-${transfer.reference}.pdf`}
+          data-testid="receipt-download"
+          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 font-semibold hover:bg-muted"
+        >
+          <Download aria-hidden="true" className="h-4 w-4" /> Unduh bukti (PDF)
+        </a>
       </div>
     </div>
   );

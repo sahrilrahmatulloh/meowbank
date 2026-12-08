@@ -74,3 +74,15 @@ export async function setPracticeMode(
   });
   expect(response.status()).toBe(200);
 }
+
+/**
+ * Transfer lewat API, termasuk langkah OTP bila nominal di atas Rp1.000.000 (FR-03).
+ * `token` kosong berarti memakai cookie sesi (mis. `page.request`).
+ */
+export async function transferWithOtp(api: APIRequestContext, data: Record<string, unknown>, token?: string) {
+  const headers = { ...(token ? bearer(token) : {}), "Idempotency-Key": crypto.randomUUID() };
+  const first = await api.post("/api/v1/transfers", { headers, data });
+  if (first.status() !== 202) return first;
+  const { otpToken } = await first.json();
+  return api.post("/api/v1/transfers", { headers, data: { ...data, otpToken, otpCode: "123456" } });
+}

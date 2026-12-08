@@ -7,10 +7,23 @@ export const TRANSFER_MIN = 10_000;
 export const TRANSFER_MAX = 25_000_000;
 export const DAILY_TRANSFER_LIMIT = 50_000_000;
 export const NOTE_MAX_LENGTH = 50;
-/** Sesama MeowBank gratis (FR-05). Biaya FishBank Rp2.500 menyusul di Tahap 3. */
+/** Biaya transfer (FR-05): sesama MeowBank gratis, ke FishBank Rp2.500. */
 export const FEE_MEOWBANK = 0;
-/** Di atas nominal ini transfer butuh OTP (FR-03, Tahap 3). */
+export const FEE_FISHBANK = 2_500;
+export type BankCode = "MEOW" | "FISH";
+export const BANK_NAMES: Record<BankCode, string> = { MEOW: "MeowBank", FISH: "FishBank" };
+
+export function transferFee(bankCode: BankCode): number {
+  return bankCode === "FISH" ? FEE_FISHBANK : FEE_MEOWBANK;
+}
+
+/** Di atas nominal ini transfer butuh OTP (FR-03). Tepat Rp1.000.000 belum butuh OTP. */
 export const OTP_THRESHOLD = 1_000_000;
+
+/** OTP demo (FR-03): kode selalu sama dan tertulis di layar. */
+export const OTP_DEMO_CODE = "123456";
+export const OTP_TTL_SECONDS = 60;
+export const OTP_MAX_ATTEMPTS = 3;
 
 export const ACCOUNT_NUMBER_PATTERN = /^\d{10}$/;
 
@@ -28,6 +41,7 @@ export const TRANSFER_MESSAGES = {
   insufficientBalance: "Saldo tidak cukup.",
   noteType: "Berita harus berupa teks.",
   noteTooLong: `Berita maksimal ${NOTE_MAX_LENGTH} karakter.`,
+  bankInvalid: "Bank harus MEOW (MeowBank) atau FISH (FishBank).",
 } as const;
 
 export type AmountRuleCode = "AMOUNT_TOO_SMALL" | "AMOUNT_TOO_LARGE" | "INSUFFICIENT_BALANCE";

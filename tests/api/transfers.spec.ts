@@ -2,11 +2,18 @@ import { randomUUID } from "node:crypto";
 
 import type { APIRequestContext } from "@playwright/test";
 
-import { apiLogin, bearer, expect, expectApiError, test } from "../support/fixtures";
+import { apiLogin, bearer, expect, expectApiError, test, transferWithOtp } from "../support/fixtures";
 
 const OYEN = "7701000002";
 
-function postTransfer(api: APIRequestContext, token: string, data: unknown, key: string | null = randomUUID()) {
+/** Nominal di atas Rp1.000.000 diselesaikan dengan OTP demo (FR-03); selain itu satu permintaan. */
+async function postTransfer(api: APIRequestContext, token: string, data: unknown, key: string | null = randomUUID()) {
+  const amount = (data as { amount?: unknown })?.amount;
+  if (key !== null && typeof amount === "number" && amount > 1_000_000) return transferWithOtp(api, data as Record<string, unknown>, token);
+  return postTransferOnce(api, token, data, key);
+}
+
+function postTransferOnce(api: APIRequestContext, token: string, data: unknown, key: string | null = randomUUID()) {
   return api.post("/api/v1/transfers", { headers: { ...bearer(token), ...(key === null ? {} : { "Idempotency-Key": key }) }, data });
 }
 

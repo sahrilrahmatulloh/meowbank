@@ -1,4 +1,7 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
+
+import RelatedLearning from "@/components/RelatedLearning";
 import Link from "next/link";
 
 import TransactionTable from "@/components/TransactionTable";
@@ -45,6 +48,9 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
     const qs = query.toString();
     return qs ? `/akun/mutasi?${qs}` : "/akun/mutasi";
   };
+  const csvQuery = new URLSearchParams();
+  for (const key of FILTER_KEYS) if (raw[key]) csvQuery.set(key, raw[key]);
+  const csvHref = `/api/v1/transactions/export${csvQuery.size ? `?${csvQuery}` : ""}`;
   const describedBy = (field: string) => (fieldErrors[field] ? `mutasi-${field}-error` : undefined);
   const fieldError = (field: string) =>
     fieldErrors[field] ? (
@@ -158,9 +164,20 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
       {result && (
         <section aria-labelledby="mutasi-result-title" className="space-y-3">
           <h2 id="mutasi-result-title" className="sr-only">Hasil mutasi</h2>
-          <p data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
-            {result.pagination.totalItems} transaksi
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
+              {result.pagination.totalItems} transaksi
+            </p>
+            {/* CSV sesuai filter aktif, semua halaman (FR-06). */}
+            <a
+              href={csvHref}
+              download
+              data-testid="mutasi-download-csv"
+              className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
+            >
+              <Download aria-hidden="true" className="h-4 w-4" /> Unduh CSV
+            </a>
+          </div>
           {outOfRange ? (
             <p data-testid="mutasi-page-out-of-range" className="rounded-xl border border-border bg-card p-4">
               Halaman {result.pagination.page} tidak ada.{" "}
@@ -198,6 +215,7 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
           )}
         </section>
       )}
+      <RelatedLearning context="mutasi" />
     </div>
   );
 }

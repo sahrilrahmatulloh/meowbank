@@ -144,10 +144,7 @@ test.describe("Transfer sesama MeowBank", () => {
     await expect(page.getByTestId("mutasi-total")).toHaveText("41 transaksi");
   });
 
-  test("penerima FishBank belum bisa dipilih", async ({ page }) => {
-    await openTransfer(page);
-    await expect(page.getByTestId("transfer-payee-pye_kimi_03")).toBeDisabled();
-  });
+
 
   test("bukti transfer yang tidak ada menampilkan 404", async ({ page }) => {
     await uiLogin(page, "kimi");

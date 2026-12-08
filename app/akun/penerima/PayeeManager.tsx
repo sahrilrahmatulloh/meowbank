@@ -3,7 +3,7 @@
 import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { apiFetch, isSessionError, type ApiErrorBody } from "@/lib/api-client";
 import { ACCOUNT_NUMBER_PATTERN, TRANSFER_MESSAGES } from "@/lib/transfer-rules";
@@ -66,6 +66,24 @@ export default function PayeeManager({
   const [deleting, setDeleting] = useState<Payee | null>(null);
 
   const atLimit = payees.length >= maxPayees;
+
+  // Fokus keyboard (AUD-12): ke input yang baru muncul, dan ke pesan status setelah hapus.
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const editInput = useRef<HTMLInputElement>(null);
+  const nicknameInput = useRef<HTMLInputElement>(null);
+  const focusStatusNext = useRef(false);
+  useEffect(() => {
+    if (focusStatusNext.current && status) {
+      focusStatusNext.current = false;
+      statusRef.current?.focus();
+    }
+  }, [status]);
+  useEffect(() => {
+    if (editingId) editInput.current?.focus();
+  }, [editingId]);
+  useEffect(() => {
+    if (checked) nicknameInput.current?.focus();
+  }, [checked]);
 
   function handleError(error: ApiErrorBody): boolean {
     if (isSessionError(error)) {
@@ -142,6 +160,8 @@ export default function PayeeManager({
     if (result.ok) {
       setPayees((list) => list.filter((p) => p.id !== target.id));
       setStatus(`${target.nickname} dihapus dari penerima favorit.`);
+      // Tombol "Hapus" yang tadi difokus sudah hilang: pindahkan fokus ke pesan status.
+      focusStatusNext.current = true;
       router.refresh();
       return;
     }
@@ -152,7 +172,7 @@ export default function PayeeManager({
     <div className="space-y-6">
       <div aria-live="polite">
         {status && (
-          <p role="status" data-testid="payees-status" className="rounded-lg bg-success-soft p-3 font-medium text-success">
+          <p ref={statusRef} tabIndex={-1} role="status" data-testid="payees-status" className="rounded-lg bg-success-soft p-3 font-medium text-success">
             {status}
           </p>
         )}
@@ -187,9 +207,13 @@ export default function PayeeManager({
                     </label>
                     <input
                       id={`payee-edit-${p.id}`}
+                      ref={editInput}
                       data-testid="payee-edit-nickname"
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
                       aria-invalid={Boolean(editError)}
                       aria-describedby={editError ? "payee-edit-error" : undefined}
                       className={input}
@@ -218,12 +242,10 @@ export default function PayeeManager({
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {p.bankCode === "MEOW" && (
-                        <Link href={`/akun/transfer?payee=${p.id}`} data-testid="payee-transfer" className={secondaryBtn}>
-                          <ArrowLeftRight aria-hidden="true" className="h-4 w-4" /> Transfer
-                          <span className="sr-only"> ke {p.nickname}</span>
-                        </Link>
-                      )}
+                      <Link href={`/akun/transfer?payee=${p.id}`} data-testid="payee-transfer" className={secondaryBtn}>
+                        <ArrowLeftRight aria-hidden="true" className="h-4 w-4" /> Transfer
+                        <span className="sr-only"> ke {p.nickname}</span>
+                      </Link>
                       <button
                         type="button"
                         data-testid="payee-edit"
@@ -307,6 +329,7 @@ export default function PayeeManager({
               <label htmlFor="payees-nickname" className="block font-semibold">Nama panggilan</label>
               <input
                 id="payees-nickname"
+                ref={nicknameInput}
                 data-testid="payees-add-nickname"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}

@@ -1,31 +1,16 @@
-import { SESSION_COOKIE, SESSION_IDLE_SECONDS } from "@/lib/config";
 import { login } from "@/lib/server/auth";
-import { getClientId, isSecureRequest, json, methodNotAllowed, readJson, route } from "@/lib/server/http";
+import { getClientId, json, methodNotAllowed, readJson, route, sessionResponse } from "@/lib/server/http";
+import { OTP_MESSAGE } from "@/lib/server/otp";
 
 export const POST = route(async (request) => {
   const result = await login(await readJson(request), getClientId(request));
 
+  // Akun OTP (mochi): lanjutkan ke POST /api/v1/auth/otp dengan otpToken ini (FR-03).
   if (result.kind === "otp-required") {
-    return json({
-      otpRequired: true,
-      message: "Akun ini butuh verifikasi OTP. Fitur OTP segera hadir.",
-    });
+    const { otpToken, expiresIn, expiresAt } = result;
+    return json({ otpRequired: true, otpToken, expiresIn, expiresAt, message: OTP_MESSAGE });
   }
-
-  const response = json({
-    token: result.token,
-    tokenType: "Bearer",
-    expiresIn: SESSION_IDLE_SECONDS,
-    user: { username: result.session.username, name: result.session.data.profile.name },
-  });
-  // Cookie untuk antarmuka web; klien API memakai header Authorization.
-  response.cookies.set(SESSION_COOKIE, result.token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: isSecureRequest(request),
-    path: "/",
-  });
-  return response;
+  return sessionResponse(request, result);
 });
 
 const notAllowed = methodNotAllowed("POST");

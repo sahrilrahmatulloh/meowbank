@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import RelatedLearning from "@/components/RelatedLearning";
+
 import { dailyTransferUsed } from "@/lib/server/banking";
 import { requirePageSession } from "@/lib/server/page-session";
 import { DAILY_TRANSFER_LIMIT } from "@/lib/transfer-rules";
@@ -12,7 +14,7 @@ export default async function TransferPage({ searchParams }: PageProps<"/akun/tr
   const { profile, balance, payees } = session.data;
   // ?payee=<id> dari halaman Penerima Favorit langsung memilih penerima itu.
   const { payee } = await searchParams;
-  const preselected = payees.find((p) => p.id === payee && p.bankCode === "MEOW");
+  const preselected = payees.find((p) => p.id === payee);
 
   return (
     <div className="space-y-6">
@@ -21,12 +23,13 @@ export default async function TransferPage({ searchParams }: PageProps<"/akun/tr
       </h1>
       <TransferWizard
         key={preselected?.id ?? "baru"}
-        initialRecipient={preselected ? { accountNumber: preselected.accountNumber, name: preselected.ownerName, bankCode: "MEOW" } : null}
+        initialRecipient={preselected ? { accountNumber: preselected.accountNumber, name: preselected.ownerName, bankCode: preselected.bankCode } : null}
         balance={balance}
         ownAccountNumber={profile.accountNumber}
         dailyRemaining={Math.max(0, DAILY_TRANSFER_LIMIT - dailyTransferUsed(session))}
         payees={payees.map(({ id, nickname, bankCode, accountNumber, ownerName }) => ({ id, nickname, bankCode, accountNumber, ownerName }))}
       />
+      <RelatedLearning context="transfer" />
     </div>
   );
 }
