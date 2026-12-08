@@ -1,0 +1,271 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+
+import { addDays, daysBetween, isValidDateKey, wibDateKey } from "@/lib/dates";
+import {
+  ACCOUNT_NUMBER_PATTERN,
+  DAILY_TRANSFER_LIMIT,
+  FEE_MEOWBANK,
+  NOTE_MAX_LENGTH,
+  TRANSFER_MAX,
+  TRANSFER_MESSAGES,
+  TRANSFER_MIN,
+} from "@/lib/transfer-rules";
+import { saveSession, type Session } from "./auth";
+import { errors, type FieldErrors } from "./errors";
+import { addTransferNotification } from "./notifications";
+import { isBugActive } from "./practice";
+import { findAccount, makeReference, type BankCode, type Counterparty, type Transaction, type Transfer } from "./seed";
+
+// ---------------------------------------------------------------------------
+// Cek rekening (FR-05 langkah 2)
+// ---------------------------------------------------------------------------
+
+export function lookupAccount(accountNumber: string, bankCodeRaw: string | null = null): Counterparty {
+  const value = accountNumber.trim();
+  const fields: FieldErrors = {};
+  if (!ACCOUNT_NUMBER_PATTERN.test(value)) fields.accountNumber = TRANSFER_MESSAGES.accountFormat;
+  const bankCode = bankCodeRaw === null || bankCodeRaw === "" ? "MEOW" : bankCodeRaw;
+  if (bankCode !== "MEOW" && bankCode !== "FISH") fields.bankCode = "Bank harus MEOW (MeowBank) atau FISH (FishBank).";
+  if (Object.keys(fields).length > 0) throw errors.validation(fields);
+  // Cek rekening FishBank sudah bisa (untuk penerima favorit); transfer ke FishBank menyusul di Tahap 3.
+  const account = findAccount(value, bankCode as BankCode);
+  if (!account) throw errors.accountNotFound(404);
+  return account;
+}
+
+// ---------------------------------------------------------------------------
+// Transfer (FR-05)
+// ---------------------------------------------------------------------------
+
+export interface TransferInput {
+  accountNumber: string;
+  amount: number;
+  note: string | null;
+}
+
+export function validateTransferInput(body: unknown, truncateLongNote = false): TransferInput {
+  const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const fields: FieldErrors = {};
+
+  const accountNumber = typeof input.accountNumber === "string" ? input.accountNumber.trim() : "";
+  if (!accountNumber) fields.accountNumber = TRANSFER_MESSAGES.accountRequired;
+  else if (!ACCOUNT_NUMBER_PATTERN.test(accountNumber)) fields.accountNumber = TRANSFER_MESSAGES.accountFormat;
+
+  const rawAmount = input.amount;
+  if (rawAmount === undefined || rawAmount === null || rawAmount === "") fields.amount = TRANSFER_MESSAGES.amountRequired;
+  else if (typeof rawAmount !== "number" || !Number.isSafeInteger(rawAmount)) fields.amount = TRANSFER_MESSAGES.amountInteger;
+
+  let note: string | null = null;
+  if (input.note !== undefined && input.note !== null) {
+    if (typeof input.note !== "string") fields.note = TRANSFER_MESSAGES.noteType;
+    else if (input.note.trim().length > NOTE_MAX_LENGTH && !truncateLongNote) fields.note = TRANSFER_MESSAGES.noteTooLong;
+    else note = input.note.trim().slice(0, NOTE_MAX_LENGTH) || null;
+  }
+
+  if (Object.keys(fields).length > 0) throw errors.validation(fields);
+  return { accountNumber, amount: rawAmount as number, note };
+}
+
+/** Jumlah nominal transfer keluar hari ini (WIB), untuk batas harian. */
+export function dailyTransferUsed(session: Session, now = Date.now()): number {
+  const today = wibDateKey(now);
+  return session.data.transfers.filter((t) => wibDateKey(t.createdAt) === today).reduce((sum, t) => sum + t.amount, 0);
+}
+
+const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7e]{1,100}$/;
+
+export async function createTransfer(
+  session: Session,
+  body: unknown,
+  idempotencyKey: string | null,
+): Promise<{ transfer: Transfer; replayed: boolean }> {
+  const key = idempotencyKey?.trim() ?? "";
+  if (!IDEMPOTENCY_KEY_PATTERN.test(key)) throw errors.idempotencyKeyRequired();
+
+  // BUG-05 (Mode Latihan)
+  const input = validateTransferInput(body, isBugActive(session, "BUG-05"));
+  const data = session.data;
+  const fingerprint = JSON.stringify(input);
+
+  // Permintaan ulang dengan kunci yang sama tidak membuat transfer kedua (FR-10).
+  const previous = data.idempotency[key];
+  if (previous) {
+    if (previous.fingerprint !== fingerprint) throw errors.idempotencyKeyReused();
+    const transfer = data.transfers.find((t) => t.id === previous.transferId);
+    if (transfer) return { transfer, replayed: true };
+  }
+
+  const recipient = findAccount(input.accountNumber, "MEOW");
+  if (!recipient) throw errors.accountNotFound(422);
+  if (recipient.accountNumber === data.profile.accountNumber) {
+    throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
+  }
+
+  const fee = FEE_MEOWBANK;
+  const total = input.amount + fee;
+  // BUG-03 (Mode Latihan)
+  const belowMin = isBugActive(session, "BUG-03") ? input.amount <= TRANSFER_MIN : input.amount < TRANSFER_MIN;
+  if (belowMin) throw errors.rule("AMOUNT_TOO_SMALL", TRANSFER_MESSAGES.amountTooSmall, "amount");
+  if (input.amount > TRANSFER_MAX) throw errors.rule("AMOUNT_TOO_LARGE", TRANSFER_MESSAGES.amountTooLarge, "amount");
+  const now = Date.now();
+  if (dailyTransferUsed(session, now) + input.amount > DAILY_TRANSFER_LIMIT) {
+    throw errors.rule("DAILY_LIMIT_EXCEEDED", TRANSFER_MESSAGES.dailyLimit, "amount");
+  }
+  if (total > data.balance) throw errors.rule("INSUFFICIENT_BALANCE", TRANSFER_MESSAGES.insufficientBalance, "amount");
+
+  const sequence = data.nextSequence++;
+  const createdAt = new Date(now).toISOString();
+  const reference = makeReference(now, sequence);
+  const balanceAfter = data.balance - total;
+  const from: Counterparty = { name: data.profile.name, accountNumber: data.profile.accountNumber, bankCode: "MEOW" };
+
+  const transfer: Transfer = {
+    id: `trf_${randomUUID()}`,
+    reference,
+    status: "SUCCESS",
+    createdAt,
+    from,
+    to: { ...recipient },
+    amount: input.amount,
+    fee,
+    total,
+    note: input.note,
+    balanceAfter,
+  };
+  const transaction: Transaction = {
+    id: `trx_${randomUUID()}`,
+    reference,
+    type: "debit",
+    amount: total,
+    description: `Transfer ke ${recipient.name}${input.note ? ` - ${input.note}` : ""}`,
+    counterparty: { ...recipient },
+    balanceAfter,
+    createdAt,
+    transferId: transfer.id,
+  };
+
+  data.balance = balanceAfter;
+  data.transfers.push(transfer);
+  data.transactions.unshift(transaction);
+  data.idempotency[key] = { fingerprint, transferId: transfer.id };
+  addTransferNotification(session, transfer);
+  await saveSession(session);
+  return { transfer, replayed: false };
+}
+
+export function getTransfer(session: Session, id: string): Transfer {
+  const transfer = session.data.transfers.find((t) => t.id === id);
+  if (!transfer) throw errors.transferNotFound();
+  return transfer;
+}
+
+// ---------------------------------------------------------------------------
+// Mutasi (FR-06)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_PAGE_SIZE = 10;
+export const MAX_PAGE_SIZE = 50;
+export const MAX_RANGE_DAYS = 90;
+export const SEARCH_MAX_LENGTH = 50;
+
+export interface TransactionQuery {
+  from?: string | null;
+  to?: string | null;
+  type?: string | null;
+  q?: string | null;
+  page?: string | null;
+  pageSize?: string | null;
+}
+
+export interface TransactionFilters {
+  from: string | null;
+  to: string | null;
+  type: "credit" | "debit" | null;
+  q: string | null;
+}
+
+export interface TransactionPage {
+  data: Transaction[];
+  pagination: { page: number; pageSize: number; totalItems: number; totalPages: number };
+  filters: TransactionFilters;
+}
+
+const blank = (v: string | null | undefined) => (v ?? "").trim();
+
+function parsePositiveInt(value: string, min: number, max: number): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const n = Number(value);
+  return n >= min && n <= max ? n : null;
+}
+
+export function parseTransactionQuery(query: TransactionQuery, now = Date.now()) {
+  const fields: FieldErrors = {};
+
+  const pageRaw = blank(query.page);
+  const page = pageRaw ? parsePositiveInt(pageRaw, 1, 100_000) : 1;
+  if (page === null) fields.page = "Halaman harus bilangan bulat mulai 1.";
+
+  const sizeRaw = blank(query.pageSize);
+  const pageSize = sizeRaw ? parsePositiveInt(sizeRaw, 1, MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
+  if (pageSize === null) fields.pageSize = `Jumlah per halaman harus 1 sampai ${MAX_PAGE_SIZE}.`;
+
+  const typeRaw = blank(query.type);
+  if (typeRaw && typeRaw !== "credit" && typeRaw !== "debit") fields.type = "Jenis harus credit (masuk) atau debit (keluar).";
+
+  const q = blank(query.q);
+  if (q.length > SEARCH_MAX_LENGTH) fields.q = `Kata kunci maksimal ${SEARCH_MAX_LENGTH} karakter.`;
+
+  let from = blank(query.from) || null;
+  let to = blank(query.to) || null;
+  if (from && !isValidDateKey(from)) fields.from = "Format tanggal harus YYYY-MM-DD.";
+  if (to && !isValidDateKey(to)) fields.to = "Format tanggal harus YYYY-MM-DD.";
+  if (!fields.from && !fields.to && (from || to)) {
+    // Hanya salah satu diisi: lengkapi agar rentangnya tetap jelas dan tidak lebih dari 90 hari.
+    if (from && !to) to = wibDateKey(now);
+    if (to && !from) from = addDays(to, -(MAX_RANGE_DAYS - 1));
+    const span = daysBetween(from!, to!);
+    if (span < 0) fields.from = "Tanggal awal tidak boleh setelah tanggal akhir.";
+    else if (span + 1 > MAX_RANGE_DAYS) fields.to = `Rentang tanggal maksimal ${MAX_RANGE_DAYS} hari.`;
+  }
+
+  if (Object.keys(fields).length > 0) throw errors.validation(fields);
+  return {
+    page: page!,
+    pageSize: pageSize!,
+    filters: { from, to, type: (typeRaw || null) as TransactionFilters["type"], q: q || null },
+  };
+}
+
+export function listTransactions(session: Session, query: TransactionQuery, now = Date.now()): TransactionPage {
+  const { page, pageSize, filters } = parseTransactionQuery(query, now);
+  const needle = filters.q?.toLowerCase();
+
+  const matches = session.data.transactions.filter((tx) => {
+    if (filters.type && tx.type !== filters.type) return false;
+    if (needle && !tx.description.toLowerCase().includes(needle)) return false;
+    if (filters.from && filters.to) {
+      const day = wibDateKey(tx.createdAt);
+      // BUG-01 (Mode Latihan)
+      const afterEnd = isBugActive(session, "BUG-01") ? day >= filters.to : day > filters.to;
+      if (day < filters.from || afterEnd) return false;
+    }
+    return true;
+  });
+  // Terbaru dulu (FR-06).
+  matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.reference.localeCompare(a.reference));
+
+  const totalItems = matches.length;
+  return {
+    data: matches.slice((page - 1) * pageSize, page * pageSize),
+    // BUG-04 (Mode Latihan)
+    pagination: {
+      page,
+      pageSize,
+      totalItems,
+      totalPages: Math.max(1, (isBugActive(session, "BUG-04") ? Math.floor : Math.ceil)(totalItems / pageSize)),
+    },
+    filters,
+  };
+}

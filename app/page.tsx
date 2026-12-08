@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import BrandIcon from "@/components/BrandIcon";
 import DemoAccountsTable from "@/components/DemoAccountsTable";
 import PublicHeader from "@/components/PublicHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -15,38 +16,41 @@ export default function HomePage() {
   return (
     <>
       <PublicHeader />
-      <main id="konten" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-4 py-10">
-        <section aria-labelledby="home-title" className="space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">{DEMO_LABEL}</p>
-          <h1 id="home-title" data-testid="home-title" className="text-3xl font-bold sm:text-4xl">
-            MeowBank, bank digital tiruan untuk latihan testing
-          </h1>
-          <p data-testid="home-intro" className="max-w-2xl text-lg text-muted-foreground">
-            Coba alur yang lazim di aplikasi bank: masuk, cek saldo, transfer, dan mutasi. Semua uang, rekening, dan
-            data di sini fiktif, jadi aman diuji sesuka hati. Setiap login mendapat data sandbox sendiri.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/masuk"
-              data-testid="home-login"
-              className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover"
-            >
-              Masuk dengan akun demo
-            </Link>
-            <Link href="/api/docs" data-testid="home-api-docs" className="rounded-lg border border-border bg-card px-4 py-2.5 font-semibold hover:bg-muted">
-              Dokumentasi API
-            </Link>
-            <a href={BELAJARAUTOMATION_URL} data-testid="home-belajarautomation" className="rounded-lg border border-border bg-card px-4 py-2.5 font-semibold hover:bg-muted">
-              Materi di belajarautomation
-            </a>
+      <main id="konten" className="mx-auto w-full max-w-6xl flex-1 space-y-12 px-4 py-10">
+        <section aria-labelledby="home-title" className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
+          <div className="space-y-4">
+            <p className="text-sm font-semibold uppercase tracking-wide text-accent">{DEMO_LABEL}</p>
+            <h1 id="home-title" data-testid="home-title" className="text-4xl font-extrabold sm:text-5xl">
+              Meow<span className="text-accent">Bank</span>, bank digital tiruan untuk latihan testing
+            </h1>
+            <p data-testid="home-intro" className="max-w-2xl text-lg text-muted-foreground">
+              Coba alur yang lazim di aplikasi bank: masuk, cek saldo, transfer, dan mutasi. Semua uang, rekening, dan
+              data di sini fiktif, jadi aman diuji sesuka hati. Setiap login mendapat data sandbox sendiri.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/masuk"
+                data-testid="home-login"
+                className="rounded-full bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover"
+              >
+                Masuk dengan akun demo
+              </Link>
+              <Link href="/api/docs" data-testid="home-api-docs" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+                Dokumentasi API
+              </Link>
+              <a href={BELAJARAUTOMATION_URL} data-testid="home-belajarautomation" className="rounded-full border border-border bg-card px-5 py-2.5 font-semibold hover:bg-muted">
+                Materi di belajarautomation
+              </a>
+            </div>
           </div>
+          <BrandIcon className="mx-auto hidden h-64 w-64 md:block" />
         </section>
 
         <section aria-labelledby="practice-title" className="space-y-4">
           <h2 id="practice-title" className="text-xl font-bold">Apa yang bisa dilatih</h2>
           <ul className="grid gap-4 sm:grid-cols-3">
             {PRACTICE.map((item) => (
-              <li key={item.title} className="rounded-xl border border-border bg-card p-4">
+              <li key={item.title} className="rounded-2xl border border-border bg-card p-5">
                 <h3 className="font-semibold">{item.title}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>
               </li>

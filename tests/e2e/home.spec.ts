@@ -22,7 +22,7 @@ test.describe("Beranda publik", () => {
 
   test("menautkan ke dokumentasi API, halaman Masuk, dan belajarautomation", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByTestId("home-belajarautomation")).toHaveAttribute("href", /belajarautomation/);
+    await expect(page.getByTestId("home-belajarautomation")).toHaveAttribute("href", "https://belajarautomation.vercel.app/");
     await page.getByTestId("home-api-docs").click();
     await expect(page).toHaveURL(/\/api\/docs$/);
     await expect(page.getByTestId("api-docs-title")).toBeVisible();

@@ -52,7 +52,7 @@ export default function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <form noValidate onSubmit={onSubmit} data-testid="login-form" className="space-y-4 rounded-xl border border-border bg-card p-5">
+    <form noValidate onSubmit={onSubmit} data-testid="login-form" className="space-y-4 rounded-2xl border border-border bg-card p-6">
       {formError && (
         <p role="alert" data-testid="login-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
           {formError}
@@ -125,7 +125,7 @@ export default function LoginForm({ next }: { next: string }) {
         data-testid="login-submit"
         disabled={pending}
         aria-busy={pending}
-        className="w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-70"
+        className="w-full rounded-full bg-primary px-4 py-3 font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-70"
       >
         {pending ? "Memproses…" : "Masuk"}
       </button>

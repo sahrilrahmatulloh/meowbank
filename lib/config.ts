@@ -21,5 +21,5 @@ export const CLIENT_ID_HEADER = "x-client-id";
 /** Event browser yang dikirim setiap kali UI memanggil API, untuk timer sesi. */
 export const ACTIVITY_EVENT = "meowbank:activity";
 
-// Domain belajarautomation belum dibeli (PRD Bagian 10 no. 5); ganti bila sudah ada.
-export const BELAJARAUTOMATION_URL = "https://github.com/sahrilrahmatulloh/belajarautomation";
+// Sementara di Vercel; ganti bila domain belajarautomation.com sudah dibeli (PRD Bagian 10 no. 5).
+export const BELAJARAUTOMATION_URL = "https://belajarautomation.vercel.app/";

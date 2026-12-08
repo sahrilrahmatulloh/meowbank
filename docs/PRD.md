@@ -1,10 +1,15 @@
 # MEOWBANK
 ## Product Requirements Document (PRD)
-**Versi:** 0.1  
+**Versi:** 0.2  
 **Status:** Draft untuk didiskusikan  
 **Platform:** Web Application (responsif) dan REST API  
 **Target Pengguna:** Pemula sampai menengah yang belajar QA manual, automation UI, dan API testing  
 **Produk induk:** belajarautomation.com
+
+### Perubahan di Versi 0.2
+- Tambah FR-12 Notifikasi (permintaan pemilik, 8 Desember 2026).
+- FR-02: setiap akun demo punya foto profil karakter sendiri.
+- FR-07 dan FR-09 dikerjakan lebih awal bersama Tahap 2.
 
 ### Perubahan di Versi 0.1
 - Draf pertama: lingkup MVP, fitur, API, mode latihan, dan keputusan yang masih terbuka.
@@ -84,6 +89,7 @@ Antarmuka berbahasa Indonesia. Endpoint, nama field, dan kode error API berbahas
 | `mendung` | Respons lambat (sekitar 3 detik) di setiap aksi, untuk latihan wait |
 
   Semua akun memakai password demo yang sama dan tertulis di halaman Masuk, mis. `meow123`.
+- Setiap akun demo punya foto profil karakter kucing sendiri, tampil di header, menu akun, profil, dan daftar akun demo.
 - Password salah 3 kali berturut-turut mengunci login akun tersebut selama 5 menit dalam sesinya. Reset data (FR-08) membuka kunci.
 - Validasi: username dan password wajib diisi, dengan pesan error per field.
 - Sesi berakhir setelah 30 menit tanpa aktivitas, lalu pengguna diarahkan ke halaman Masuk dengan pesan sesi berakhir.
@@ -160,10 +166,18 @@ Pengaturan khusus latihan testing, aktif per sandbox:
 | PATCH, DELETE | `/payees/{id}` | Ubah dan hapus penerima |
 | POST | `/sandbox/reset` | Reset data |
 | GET, PUT | `/sandbox/settings` | Mode latihan |
+| GET, PATCH, POST | `/notifications`, `/notifications/{id}`, `/notifications/read-all` | Notifikasi (FR-12) |
 
 - Kode status konsisten: 200, 201, 204, 400 (validasi, dengan daftar error per field), 401, 403, 404, 409 (konflik, mis. nama panggilan sudah dipakai), 422 (aturan bisnis, mis. saldo tidak cukup), 429 (rate limit), dan 500 (hanya di mode error acak).
 - Format error seragam: `{ "error": { "code": "INSUFFICIENT_BALANCE", "message": "Saldo tidak cukup.", "fields": {...} } }`.
 - Dokumentasi **OpenAPI** di `/api/docs` (Swagger UI), lengkap dengan contoh request dan response.
+
+## FR-12 — Notifikasi
+- Ikon lonceng di header dengan badge jumlah notifikasi yang belum dibaca.
+- Transfer yang berhasil membuat notifikasi berisi nominal, penerima, dan nomor referensi, yang menautkan ke bukti transfer.
+- Data awal berisi dua notifikasi sambutan yang belum dibaca.
+- Tandai satu atau semua notifikasi sebagai dibaca. Notifikasi tersimpan di sandbox dan kembali ke data awal saat reset.
+- API: `GET /notifications`, `PATCH /notifications/{id}`, `POST /notifications/read-all`.
 
 ## FR-11 — Integrasi dengan belajarautomation
 - Lesson dan challenge di belajarautomation dapat merujuk skenario MeowBank, mis. "Automasi alur transfer dengan Playwright" atau "Uji API mutasi dengan pagination".

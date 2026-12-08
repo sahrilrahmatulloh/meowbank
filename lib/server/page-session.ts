@@ -7,6 +7,7 @@ import { cache } from "react";
 import { SESSION_COOKIE } from "@/lib/config";
 import { applyAccountDelay, authenticate, type Session } from "./auth";
 import { ApiError } from "./errors";
+import { applySlowNetwork } from "./practice";
 
 /**
  * Sesi untuk halaman setelah login. Memakai logika yang sama dengan API (token di cookie),
@@ -23,5 +24,7 @@ export const requirePageSession = cache(async (): Promise<Session> => {
     throw error;
   }
   await applyAccountDelay(session.username);
+  // Jaringan lambat berlaku juga untuk halaman; error acak hanya untuk API (FR-09).
+  await applySlowNetwork(session);
   return session;
 });

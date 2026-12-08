@@ -12,7 +12,7 @@ import {
 } from "@/lib/config";
 import { findDemoAccount } from "@/lib/demo-accounts";
 import { errors, type FieldErrors } from "./errors";
-import { createSeed, SEED_VERSION, type SandboxData } from "./seed";
+import { createSeed, DEFAULT_PRACTICE_SETTINGS, SEED_VERSION, type SandboxData } from "./seed";
 import { getStore } from "./store";
 
 /**
@@ -141,9 +141,21 @@ export async function authenticate(token: string | null): Promise<Session> {
     throw errors.sessionExpired();
   }
 
-  const updated: SessionRecord = { ...record, lastActivityAt: now };
+  const updated: SessionRecord = { ...record, lastActivityAt: now, data: normalizeData(record.data) };
   await store.set(key, updated, SANDBOX_TTL_SECONDS);
   return { ...updated, key };
+}
+
+/** Sesi yang dibuat sebelum field baru ditambahkan tetap bisa dipakai. */
+function normalizeData(data: SandboxData): SandboxData {
+  return {
+    ...data,
+    transfers: data.transfers ?? [],
+    idempotency: data.idempotency ?? {},
+    nextSequence: data.nextSequence ?? 1001,
+    notifications: data.notifications ?? [],
+    settings: data.settings ?? { ...DEFAULT_PRACTICE_SETTINGS },
+  };
 }
 
 export async function saveSession(session: Session) {

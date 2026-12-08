@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { CLIENT_COOKIE, CLIENT_ID_HEADER, SESSION_COOKIE } from "@/lib/config";
 import { applyAccountDelay, authenticate, type Session } from "./auth";
 import { ApiError, errors } from "./errors";
+import { applyRandomError, applySlowNetwork } from "./practice";
 import { StoreNotConfiguredError } from "./store";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -78,11 +79,30 @@ export function isSecureRequest(request: NextRequest) {
   return request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
 }
 
-/** Route Handler yang butuh login. Akun lambat ditunda di sini, setelah token valid. */
-export function authedRoute<C>(handler: (request: NextRequest, session: Session, context: C) => Promise<Response>) {
+/**
+ * Route Handler yang butuh login. Akun lambat dan Mode Latihan (jaringan lambat, error acak)
+ * diterapkan di sini, setelah token valid. `practice: false` untuk endpoint pengaturan Mode Latihan
+ * sendiri, agar mode itu selalu bisa dimatikan dengan cepat.
+ */
+export function authedRoute<C>(
+  handler: (request: NextRequest, session: Session, context: C) => Promise<Response>,
+  options: { practice?: boolean } = {},
+) {
   return route<C>(async (request, context) => {
     const session = await authenticate(getToken(request));
     await applyAccountDelay(session.username);
+    if (options.practice !== false) {
+      await applySlowNetwork(session);
+      applyRandomError(session);
+    }
     return handler(request, session, context);
   });
+}
+
+/**
+ * Jawaban 405 berformat seragam untuk method yang tidak didukung.
+ * Pakai: `const notAllowed = methodNotAllowed("GET"); export { notAllowed as POST, ... };`
+ */
+export function methodNotAllowed(allow: string) {
+  return async () => errorResponse(errors.methodNotAllowed(allow));
 }

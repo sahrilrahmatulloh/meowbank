@@ -19,6 +19,11 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { username: "mendung", name: "Mendung Kelabu", behavior: "slow", description: "Respons lambat (sekitar 3 detik) di setiap aksi, untuk latihan wait." },
 ];
 
+/** Foto profil karakter akun demo (public/avatars). */
+export function avatarUrl(username: string): string {
+  return `/avatars/${username}.webp`;
+}
+
 export function findDemoAccount(username: string): DemoAccount | undefined {
   return DEMO_ACCOUNTS.find((a) => a.username === username);
 }

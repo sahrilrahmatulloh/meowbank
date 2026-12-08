@@ -12,13 +12,13 @@ export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; 
 
 const NETWORK_ERROR: ApiErrorBody = { code: "NETWORK_ERROR", message: "Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi." };
 
-export async function apiFetch<T = unknown>(path: string, options: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+export async function apiFetch<T = unknown>(path: string, options: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<ApiResult<T>> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method: options.method ?? "GET",
       credentials: "same-origin",
-      headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: { ...(options.body === undefined ? {} : { "Content-Type": "application/json" }), ...options.headers },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {

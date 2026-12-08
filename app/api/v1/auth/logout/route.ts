@@ -1,7 +1,7 @@
 import { SESSION_COOKIE } from "@/lib/config";
 import { applyAccountDelay, logout } from "@/lib/server/auth";
 import { errors } from "@/lib/server/errors";
-import { getToken, noContent, route } from "@/lib/server/http";
+import { getToken, methodNotAllowed, noContent, route } from "@/lib/server/http";
 
 // Keluar juga berlaku untuk sesi yang sudah berakhir, agar sandboxnya ikut terhapus.
 export const POST = route(async (request) => {
@@ -12,3 +12,6 @@ export const POST = route(async (request) => {
   response.cookies.delete(SESSION_COOKIE);
   return response;
 });
+
+const notAllowed = methodNotAllowed("POST");
+export { notAllowed as GET, notAllowed as PUT, notAllowed as PATCH, notAllowed as DELETE };
