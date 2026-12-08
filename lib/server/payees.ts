@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { ACCOUNT_NUMBER_PATTERN, TRANSFER_MESSAGES } from "@/lib/transfer-rules";
-import { saveSession, type Session } from "./auth";
+import { mutateSandbox, type Session } from "./auth";
 import { errors, type FieldErrors } from "./errors";
 import { isBugActive } from "./practice";
 import { findAccount, type BankCode, type Payee } from "./seed";
@@ -59,44 +59,49 @@ export async function addPayee(session: Session, body: unknown): Promise<Payee> 
   const nickname = validateNickname(session, input.nickname, fields);
   if (Object.keys(fields).length > 0) throw errors.validation(fields);
 
-  const data = session.data;
   // Tambah penerima selalu lewat cek rekening (FR-07).
   const account = findAccount(accountNumber, bankCode);
   if (!account) throw errors.accountNotFound(422);
-  if (bankCode === "MEOW" && accountNumber === data.profile.accountNumber) {
-    throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
-  }
-  if (data.payees.some((p) => p.accountNumber === accountNumber && p.bankCode === bankCode)) {
-    throw errors.conflict("PAYEE_ALREADY_EXISTS", PAYEE_MESSAGES.alreadyExists, "accountNumber");
-  }
-  ensureUniqueNickname(session, nickname);
-  if (data.payees.length >= MAX_PAYEES) throw errors.rule("PAYEE_LIMIT_REACHED", PAYEE_MESSAGES.limitReached, "accountNumber");
 
-  const payee: Payee = { id: `pye_${randomUUID()}`, nickname, bankCode, accountNumber, ownerName: account.name };
-  data.payees.push(payee);
-  await saveSession(session);
-  return payee;
+  return mutateSandbox(session, () => {
+    const data = session.data;
+    if (bankCode === "MEOW" && accountNumber === data.profile.accountNumber) {
+      throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
+    }
+    if (data.payees.some((p) => p.accountNumber === accountNumber && p.bankCode === bankCode)) {
+      throw errors.conflict("PAYEE_ALREADY_EXISTS", PAYEE_MESSAGES.alreadyExists, "accountNumber");
+    }
+    ensureUniqueNickname(session, nickname);
+    if (data.payees.length >= MAX_PAYEES) throw errors.rule("PAYEE_LIMIT_REACHED", PAYEE_MESSAGES.limitReached, "accountNumber");
+
+    const payee: Payee = { id: `pye_${randomUUID()}`, nickname, bankCode, accountNumber, ownerName: account.name };
+    data.payees.push(payee);
+    return payee;
+  });
 }
 
-function findPayee(session: Session, id: string): Payee {
+/** Detail satu penerima (AUD-05). */
+export function findPayee(session: Session, id: string): Payee {
   const payee = session.data.payees.find((p) => p.id === id);
   if (!payee) throw errors.payeeNotFound();
   return payee;
 }
 
 export async function renamePayee(session: Session, id: string, body: unknown): Promise<Payee> {
-  const payee = findPayee(session, id);
   const fields: FieldErrors = {};
   const nickname = validateNickname(session, ((body && typeof body === "object" ? body : {}) as Record<string, unknown>).nickname, fields);
   if (Object.keys(fields).length > 0) throw errors.validation(fields);
-  ensureUniqueNickname(session, nickname, id);
-  payee.nickname = nickname;
-  await saveSession(session);
-  return payee;
+  return mutateSandbox(session, () => {
+    const payee = findPayee(session, id);
+    ensureUniqueNickname(session, nickname, id);
+    payee.nickname = nickname;
+    return payee;
+  });
 }
 
 export async function deletePayee(session: Session, id: string) {
-  findPayee(session, id);
-  session.data.payees = session.data.payees.filter((p) => p.id !== id);
-  await saveSession(session);
+  await mutateSandbox(session, () => {
+    findPayee(session, id);
+    session.data.payees = session.data.payees.filter((p) => p.id !== id);
+  });
 }

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { saveSession, type Session } from "./auth";
+import { mutateSandbox, type Session } from "./auth";
 import { errors, type FieldErrors } from "./errors";
 import type { PracticeSettings } from "./seed";
 
@@ -43,7 +43,9 @@ export async function updateSettings(session: Session, body: unknown): Promise<P
     if (typeof input[key] !== "boolean") fields[key] = "Wajib diisi dengan true atau false.";
   }
   if (Object.keys(fields).length > 0) throw errors.validation(fields);
-  session.data.settings = { bugMode: input.bugMode as boolean, slowNetwork: input.slowNetwork as boolean, randomErrors: input.randomErrors as boolean };
-  await saveSession(session);
-  return session.data.settings;
+  const settings: PracticeSettings = { bugMode: input.bugMode as boolean, slowNetwork: input.slowNetwork as boolean, randomErrors: input.randomErrors as boolean };
+  return mutateSandbox(session, () => {
+    session.data.settings = settings;
+    return settings;
+  });
 }

@@ -112,6 +112,7 @@ export default function TransferWizard({
     let nextAmountError: string | undefined;
     if (!amountText.trim()) nextAmountError = TRANSFER_MESSAGES.amountRequired;
     else if (Number.isNaN(amount)) nextAmountError = TRANSFER_MESSAGES.amountInteger;
+    else if (amount <= 0) nextAmountError = TRANSFER_MESSAGES.amountPositive;
     else {
       // Urutan sama dengan server: minimal/maksimal, batas harian, lalu saldo.
       const rule = checkAmountRules(amount, fee, balance);
@@ -144,8 +145,19 @@ export default function TransferWizard({
       return;
     }
     if (isSessionError(result.error)) return router.replace("/masuk?sesi=berakhir");
-    setSubmitError(result.error.message);
     setSubmitting(false);
+    // Error per field dari server: kembali ke langkah yang berisi field itu (AUD-10).
+    const fields = result.error.fields ?? {};
+    if (fields.accountNumber) {
+      setAccountError(fields.accountNumber);
+      setStep("recipient");
+    } else if (fields.amount || fields.note) {
+      setAmountError(fields.amount);
+      setNoteError(fields.note);
+      setStep("amount");
+    } else {
+      setSubmitError(result.error.message);
+    }
   }
 
   return (

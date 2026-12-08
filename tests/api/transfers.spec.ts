@@ -134,7 +134,8 @@ test.describe("POST /api/v1/transfers", () => {
     [10_000, 201, null],
     [25_000_000, 201, null],
     [25_000_001, 422, "AMOUNT_TOO_LARGE"],
-    [-10_000, 422, "AMOUNT_TOO_SMALL"],
+    [0, 400, "VALIDATION_ERROR"],
+    [-10_000, 400, "VALIDATION_ERROR"],
   ];
   for (const [amount, status, code] of boundaries) {
     test(`batas nominal ${amount}`, async ({ api }) => {

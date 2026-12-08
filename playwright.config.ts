@@ -30,7 +30,11 @@ export default defineConfig({
     env: {
       PORT: port,
       SANDBOX_STORE: "memory",
+      // Jeda buatan per operasi penyimpanan, meniru jaringan Upstash, agar race condition terlihat di test (AUD-03).
+      SANDBOX_STORE_LATENCY_MS: "5",
       ENABLE_TEST_HOOKS: "1",
+      // Setiap test memakai IP sendiri (tests/support/fixtures.ts); batas dinaikkan untuk test yang banyak memanggil API.
+      RATE_LIMIT_PER_MINUTE: "300",
     },
     reuseExistingServer: !isCI,
     timeout: 5 * 60 * 1000,

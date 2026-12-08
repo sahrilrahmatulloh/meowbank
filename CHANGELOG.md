@@ -2,6 +2,21 @@
 
 Mencatat perubahan yang bisa mematahkan test pengguna: data awal (seed), `data-testid`, dan API (PRD Bagian 4 dan 5.1).
 
+## API v1 — Perbaikan audit (docs/AUDIT.md)
+- **Permintaan bersamaan (AUD-01, AUD-02):** perubahan pada satu sandbox kini diproses bergiliran. Transfer paralel tercatat semua, saldo tidak bisa dilewati, dan `Idempotency-Key` sama yang dikirim paralel hanya membuat satu transfer (satu `201`, sisanya `200`).
+- Bila sandbox terlalu lama sibuk: `503 SANDBOX_BUSY` dengan `Retry-After: 1`.
+- **Rate limit (AUD-04, PRD 5.3):** 60 permintaan per menit per IP dan per token. Lewat batas: `429 RATE_LIMITED` dengan `Retry-After` dan `X-RateLimit-Limit`.
+- Baru: `GET /payees/{id}` (AUD-05).
+- `GET /transactions`: tanggal setelah hari ini (WIB) ditolak `400` (AUD-07).
+- `POST /transfers`: nominal 0 atau negatif kini `400 VALIDATION_ERROR` ("Nominal harus lebih dari 0."), sebelumnya `422 AMOUNT_TOO_SMALL` (AUD-13).
+- Mutasi transfer berbiaya: nominal dan biaya dua baris dengan referensi sama (AUD-06). Baru terlihat saat ada biaya (FishBank, Tahap 3).
+- Sesi yang dibuat sebelum perubahan ini perlu masuk ulang (format penyimpanan berubah).
+
+## UI — Perbaikan audit
+- Mutasi: rentang yang dilengkapi otomatis tampil di form dan `mutasi-applied-range`; halaman di luar jangkauan menampilkan `mutasi-page-out-of-range` (AUD-08, AUD-09).
+- Transfer: error per field dari server membawa kembali ke langkah dan field yang salah, bukan ke `transfer-error` (AUD-10).
+- Penerima Favorit: form tambah nonaktif dengan `payees-limit-reached` saat sudah 20 (AUD-11).
+
 ## Seed 1.2.0 — Penerima Favorit, Notifikasi, Mode Latihan
 - Dua notifikasi awal yang belum dibaca: `ntf_welcome` dan `ntf_tip_practice`.
 - Pengaturan Mode Latihan di sandbox; semua mati di data awal dan setelah reset.

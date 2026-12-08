@@ -6,6 +6,7 @@ import { CLIENT_COOKIE, CLIENT_ID_HEADER, SESSION_COOKIE } from "@/lib/config";
 import { applyAccountDelay, authenticate, type Session } from "./auth";
 import { ApiError, errors } from "./errors";
 import { applyRandomError, applySlowNetwork } from "./practice";
+import { clientIp, enforceRateLimit } from "./rate-limit";
 import { StoreNotConfiguredError } from "./store";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -25,10 +26,14 @@ export function errorResponse(error: unknown) {
   return json({ error: { code: "INTERNAL_ERROR", message: "Terjadi kesalahan di server. Coba lagi nanti." } }, 500);
 }
 
-/** Membungkus Route Handler agar setiap error keluar dengan format seragam (FR-10). */
-export function route<C>(handler: (request: NextRequest, context: C) => Promise<Response>) {
+/**
+ * Membungkus Route Handler agar setiap error keluar dengan format seragam (FR-10),
+ * dan menerapkan rate limit (AUD-04) kecuali `rateLimit: false`.
+ */
+export function route<C>(handler: (request: NextRequest, context: C) => Promise<Response>, options: { rateLimit?: boolean } = {}) {
   return async (request: NextRequest, context: C) => {
     try {
+      if (options.rateLimit !== false) await enforceRateLimit(request);
       return await handler(request, context);
     } catch (error) {
       return errorResponse(error);
@@ -71,8 +76,7 @@ export function getClientId(request: NextRequest): string {
   if (header && CLIENT_ID_PATTERN.test(header)) return `h:${header}`;
   const cookie = request.cookies.get(CLIENT_COOKIE)?.value;
   if (cookie && CLIENT_ID_PATTERN.test(cookie)) return `c:${cookie}`;
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-  return `ip:${ip}`;
+  return `ip:${clientIp(request)}`;
 }
 
 export function isSecureRequest(request: NextRequest) {

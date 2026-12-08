@@ -54,6 +54,11 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
     ) : null;
   const today = todayWib();
   const hasFilter = FILTER_KEYS.some((key) => raw[key]);
+  // Rentang yang benar-benar dipakai, termasuk tanggal yang dilengkapi otomatis (AUD-08).
+  const appliedFrom = result?.filters.from ?? raw.from;
+  const appliedTo = result?.filters.to ?? raw.to;
+  const autoCompleted = Boolean(result && ((raw.from && !raw.to) || (!raw.from && raw.to)));
+  const outOfRange = Boolean(result && result.pagination.page > result.pagination.totalPages);
 
   return (
     <div className="space-y-6">
@@ -61,7 +66,7 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
         Mutasi
       </h1>
 
-      <form method="get" action="/akun/mutasi" data-testid="mutasi-filter" aria-label="Filter mutasi" className="space-y-4 rounded-xl border border-border bg-card p-4">
+      <form key={JSON.stringify(raw)} method="get" action="/akun/mutasi" data-testid="mutasi-filter" aria-label="Filter mutasi" className="space-y-4 rounded-xl border border-border bg-card p-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <label htmlFor="mutasi-from" className="block text-sm font-semibold">Dari tanggal</label>
@@ -70,7 +75,7 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
               name="from"
               type="date"
               max={today}
-              defaultValue={raw.from}
+              defaultValue={appliedFrom}
               data-testid="mutasi-filter-from"
               aria-invalid={Boolean(fieldErrors.from)}
               aria-describedby={describedBy("from") ?? "mutasi-range-hint"}
@@ -85,7 +90,7 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
               name="to"
               type="date"
               max={today}
-              defaultValue={raw.to}
+              defaultValue={appliedTo}
               data-testid="mutasi-filter-to"
               aria-invalid={Boolean(fieldErrors.to)}
               aria-describedby={describedBy("to") ?? "mutasi-range-hint"}
@@ -128,6 +133,11 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
         <p id="mutasi-range-hint" className="text-sm text-muted-foreground">
           Rentang tanggal maksimal {MAX_RANGE_DAYS} hari. Jika hanya satu tanggal diisi, rentangnya dilengkapi otomatis.
         </p>
+        {autoCompleted && (
+          <p data-testid="mutasi-applied-range" className="text-sm font-medium">
+            Rentang dilengkapi otomatis: {appliedFrom} sampai {appliedTo}.
+          </p>
+        )}
         {fieldError("page")}
         <div className="flex flex-wrap gap-3">
           <button
@@ -151,32 +161,41 @@ export default async function MutasiPage({ searchParams }: PageProps<"/akun/muta
           <p data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
             {result.pagination.totalItems} transaksi
           </p>
-          {result.data.length > 0 ? (
+          {outOfRange ? (
+            <p data-testid="mutasi-page-out-of-range" className="rounded-xl border border-border bg-card p-4">
+              Halaman {result.pagination.page} tidak ada.{" "}
+              <Link href={pageHref(result.pagination.totalPages)} className="font-semibold text-accent underline">
+                Ke halaman terakhir ({result.pagination.totalPages})
+              </Link>
+            </p>
+          ) : result.data.length > 0 ? (
             <TransactionTable transactions={result.data} caption="Daftar mutasi, terbaru dulu" testIdPrefix="mutasi" />
           ) : (
             <p data-testid="mutasi-empty" className="rounded-xl border border-border bg-card p-4 text-muted-foreground">
               Tidak ada transaksi yang cocok dengan filter.
             </p>
           )}
-          <nav aria-label="Halaman mutasi" className="flex flex-wrap items-center justify-between gap-3">
-            {result.pagination.page > 1 ? (
-              <Link href={pageHref(result.pagination.page - 1)} data-testid="mutasi-prev" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
-                ← Sebelumnya
-              </Link>
-            ) : (
-              <span />
-            )}
-            <p data-testid="mutasi-page-info" className="text-sm">
-              Halaman {result.pagination.page} dari {result.pagination.totalPages}
-            </p>
-            {result.pagination.page < result.pagination.totalPages ? (
-              <Link href={pageHref(result.pagination.page + 1)} data-testid="mutasi-next" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
-                Berikutnya →
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          {!outOfRange && (
+            <nav aria-label="Halaman mutasi" className="flex flex-wrap items-center justify-between gap-3">
+              {result.pagination.page > 1 ? (
+                <Link href={pageHref(result.pagination.page - 1)} data-testid="mutasi-prev" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                  ← Sebelumnya
+                </Link>
+              ) : (
+                <span />
+              )}
+              <p data-testid="mutasi-page-info" className="text-sm">
+                Halaman {result.pagination.page} dari {result.pagination.totalPages}
+              </p>
+              {result.pagination.page < result.pagination.totalPages ? (
+                <Link href={pageHref(result.pagination.page + 1)} data-testid="mutasi-next" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                  Berikutnya →
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </section>
       )}
     </div>
