@@ -1,11 +1,12 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
 
-export default function LogoutButton() {
+export default function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -18,13 +19,8 @@ export default function LogoutButton() {
   }
 
   return (
-    <button
-      type="button"
-      data-testid="header-logout"
-      onClick={onClick}
-      disabled={pending}
-      className="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted disabled:opacity-70"
-    >
+    <button type="button" data-testid="header-logout" onClick={onClick} disabled={pending} className={className}>
+      <LogOut aria-hidden="true" className="h-4 w-4" />
       {pending ? "Keluar…" : "Keluar"}
     </button>
   );

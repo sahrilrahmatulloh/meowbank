@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import UserAvatar from "@/components/UserAvatar";
 import { formatTanggalWaktu } from "@/lib/format";
 import { requirePageSession } from "@/lib/server/page-session";
 import { toMe } from "@/lib/server/views";
@@ -24,6 +25,13 @@ export default async function SettingsPage() {
 
       <section aria-labelledby="profile-title" className="space-y-3">
         <h2 id="profile-title" className="text-xl font-bold">Profil</h2>
+        <div className="flex items-center gap-4">
+          <UserAvatar username={me.username} size={80} testId="profile-avatar" />
+          <div>
+            <p className="text-lg font-bold">{me.name}</p>
+            <p className="text-sm text-muted-foreground">@{me.username}</p>
+          </div>
+        </div>
         <dl className="divide-y divide-border rounded-xl border border-border bg-card">
           {rows.map((row) => (
             <div key={row.testId} className="flex flex-wrap justify-between gap-2 px-4 py-3">

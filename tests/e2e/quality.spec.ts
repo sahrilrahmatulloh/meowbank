@@ -35,6 +35,49 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByTestId("nav-pengaturan").click();
       await expect(page.getByTestId("profile-name")).toBeVisible();
       await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("nav-mutasi").click();
+      await expect(page.getByTestId("mutasi-row").first()).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+    });
+
+    test("penerima favorit, mode latihan, dan panel notifikasi", async ({ page }) => {
+      await uiLogin(page, "kimi");
+      await page.getByTestId("nav-penerima").click();
+      await expect(page.getByTestId("payee-item").first()).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("payee-item").first().getByTestId("payee-delete").click();
+      await expect(page.getByTestId("payees-delete-dialog")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("payees-delete-cancel").click();
+      await page.getByTestId("nav-mode-latihan").click();
+      await page.getByTestId("practice-bugMode").check();
+      await page.getByTestId("practice-save").click();
+      await expect(page.getByTestId("header-practice-mode")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("header-notifications").click();
+      await expect(page.getByTestId("notifications-panel")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+    });
+
+    test("alur transfer", async ({ page }) => {
+      await uiLogin(page, "kimi");
+      await page.getByTestId("nav-transfer").click();
+      await expect(page.getByTestId("transfer-step-recipient")).toBeVisible();
+      await page.getByTestId("transfer-account").fill("7701000002");
+      await page.getByTestId("transfer-check").click();
+      await expect(page.getByTestId("transfer-account-name")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("transfer-account-continue").click();
+      await page.getByTestId("transfer-next").click();
+      await expect(page.getByTestId("transfer-amount-error")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("transfer-amount").fill("10000");
+      await page.getByTestId("transfer-next").click();
+      await expect(page.getByTestId("transfer-confirm")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
+      await page.getByTestId("transfer-submit").click();
+      await expect(page.getByTestId("receipt-status")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
     });
   });
 }
@@ -64,5 +107,10 @@ test.describe("Responsif mulai 360px", () => {
     await page.getByTestId("nav-pengaturan").click();
     await expect(page.getByTestId("profile-name")).toBeVisible();
     expect(await hasOverflow()).toBe(false);
+    for (const [nav, ready] of [["nav-transfer", "transfer-step-recipient"], ["nav-mutasi", "mutasi-total"], ["nav-penerima", "payees-count"], ["nav-mode-latihan", "practice-form"]]) {
+      await page.getByTestId(nav).click();
+      await expect(page.getByTestId(ready)).toBeVisible();
+      expect(await hasOverflow(), nav).toBe(false);
+    }
   });
 });

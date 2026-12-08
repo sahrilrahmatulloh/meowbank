@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import BrandIcon from "@/components/BrandIcon";
 import DemoAccountsTable from "@/components/DemoAccountsTable";
 import PublicHeader from "@/components/PublicHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -20,9 +21,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/masuk">) {
   return (
     <>
       <PublicHeader />
-      <main id="konten" className="mx-auto grid w-full max-w-5xl flex-1 gap-8 px-4 py-10 md:grid-cols-2">
+      <main id="konten" className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-10 md:grid-cols-2">
         <section aria-labelledby="login-title" className="space-y-4">
-          <h1 id="login-title" data-testid="login-title" className="text-3xl font-bold">Masuk</h1>
+          <div className="flex items-center gap-3">
+            <BrandIcon className="h-16 w-16" />
+            <h1 id="login-title" data-testid="login-title" className="text-3xl font-extrabold">Masuk</h1>
+          </div>
           {notice && (
             <p role="status" data-testid="login-notice" className="rounded-lg border border-border bg-muted p-3">
               {notice}

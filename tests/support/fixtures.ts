@@ -43,3 +43,21 @@ export async function expectApiError(response: { status(): number; json(): Promi
   expect(body.error.message.length).toBeGreaterThan(0);
   return body as { error: { code: string; message: string; fields?: Record<string, string> } };
 }
+
+/** Keluar lewat menu avatar di bilah atas. */
+export async function uiLogout(page: Page) {
+  await page.getByTestId("header-user-menu").click();
+  await page.getByTestId("header-logout").click();
+}
+
+export async function setPracticeMode(
+  api: APIRequestContext,
+  token: string,
+  settings: Partial<{ bugMode: boolean; slowNetwork: boolean; randomErrors: boolean }>,
+) {
+  const response = await api.put("/api/v1/sandbox/settings", {
+    headers: bearer(token),
+    data: { bugMode: false, slowNetwork: false, randomErrors: false, ...settings },
+  });
+  expect(response.status()).toBe(200);
+}

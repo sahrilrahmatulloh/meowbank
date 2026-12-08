@@ -21,3 +21,17 @@ const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
 export function formatTanggalWaktu(value: string | number | Date): string {
   return `${dateTimeFormat.format(new Date(value))} WIB`;
 }
+
+const shortDateTimeFormat = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
+/** "8 Des 2026, 14.05" untuk tabel. */
+export function formatTanggalPendek(value: string | number | Date): string {
+  return shortDateTimeFormat.format(new Date(value));
+}

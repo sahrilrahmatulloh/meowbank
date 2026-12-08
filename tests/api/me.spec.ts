@@ -12,8 +12,8 @@ test.describe("GET /api/v1/me", () => {
       accountNumber: "7701000001",
       email: "kimi@meowbank.test",
       phone: "081200000001",
-      balance: 12_500_000,
-      sandbox: { seedVersion: "1.0.0" },
+      balance: 62_500_000,
+      sandbox: { seedVersion: "1.2.0" },
     });
     expect(body.sandbox.id).toMatch(/^sbx_/);
     // Sandbox berlaku 24 jam sejak aktivitas terakhir.
@@ -62,5 +62,12 @@ test.describe("GET /api/v1/me", () => {
 
 test("endpoint tidak dikenal menjawab 404 dengan format error seragam", async ({ api }) => {
   await expectApiError(await api.get("/api/v1/tidak-ada"), 404, "NOT_FOUND");
-  await expectApiError(await api.post("/api/v1/transfers/xyz"), 404, "NOT_FOUND");
+  await expectApiError(await api.post("/api/v1/tidak-ada/xyz"), 404, "NOT_FOUND");
+});
+
+test("method yang tidak didukung menjawab 405 dengan format error seragam", async ({ api }) => {
+  const response = await api.delete("/api/v1/me");
+  await expectApiError(response, 405, "METHOD_NOT_ALLOWED");
+  expect(response.headers()["allow"]).toBe("GET");
+  await expectApiError(await api.post("/api/v1/transfers/trf_x"), 405, "METHOD_NOT_ALLOWED");
 });

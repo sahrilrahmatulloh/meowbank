@@ -1,11 +1,184 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import ComingSoon from "@/components/ComingSoon";
+import TransactionTable from "@/components/TransactionTable";
+import { todayWib } from "@/lib/dates";
+import { listTransactions, MAX_RANGE_DAYS, type TransactionPage } from "@/lib/server/banking";
+import { ApiError } from "@/lib/server/errors";
 import { requirePageSession } from "@/lib/server/page-session";
 
 export const metadata: Metadata = { title: "Mutasi" };
 
-export default async function Page() {
-  await requirePageSession();
-  return <ComingSoon title="Mutasi" description="Daftar transaksi dengan filter, pagination, dan unduh CSV sedang disiapkan." />;
+const FILTER_KEYS = ["from", "to", "type", "q"] as const;
+
+const inputClass = "w-full rounded-lg border border-border bg-card px-3 py-2 aria-[invalid=true]:border-danger";
+
+function first(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+export default async function MutasiPage({ searchParams }: PageProps<"/akun/mutasi">) {
+  const session = await requirePageSession();
+  const params = await searchParams;
+  const raw = {
+    from: first(params.from),
+    to: first(params.to),
+    type: first(params.type),
+    q: first(params.q),
+    page: first(params.page),
+  };
+
+  // Logika dan validasi yang sama dengan GET /api/v1/transactions.
+  let result: TransactionPage | null = null;
+  let fieldErrors: Record<string, string> = {};
+  try {
+    result = listTransactions(session, raw);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== "VALIDATION_ERROR") throw error;
+    fieldErrors = error.fields ?? {};
+  }
+
+  const pageHref = (page: number) => {
+    const query = new URLSearchParams();
+    for (const key of FILTER_KEYS) if (raw[key]) query.set(key, raw[key]);
+    if (page > 1) query.set("page", String(page));
+    const qs = query.toString();
+    return qs ? `/akun/mutasi?${qs}` : "/akun/mutasi";
+  };
+  const describedBy = (field: string) => (fieldErrors[field] ? `mutasi-${field}-error` : undefined);
+  const fieldError = (field: string) =>
+    fieldErrors[field] ? (
+      <p id={`mutasi-${field}-error`} data-testid={`mutasi-${field}-error`} className="text-sm font-medium text-danger">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+  const today = todayWib();
+  const hasFilter = FILTER_KEYS.some((key) => raw[key]);
+
+  return (
+    <div className="space-y-6">
+      <h1 id="page-title" data-testid="page-title" className="text-2xl font-bold">
+        Mutasi
+      </h1>
+
+      <form method="get" action="/akun/mutasi" data-testid="mutasi-filter" aria-label="Filter mutasi" className="space-y-4 rounded-xl border border-border bg-card p-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1">
+            <label htmlFor="mutasi-from" className="block text-sm font-semibold">Dari tanggal</label>
+            <input
+              id="mutasi-from"
+              name="from"
+              type="date"
+              max={today}
+              defaultValue={raw.from}
+              data-testid="mutasi-filter-from"
+              aria-invalid={Boolean(fieldErrors.from)}
+              aria-describedby={describedBy("from") ?? "mutasi-range-hint"}
+              className={inputClass}
+            />
+            {fieldError("from")}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="mutasi-to" className="block text-sm font-semibold">Sampai tanggal</label>
+            <input
+              id="mutasi-to"
+              name="to"
+              type="date"
+              max={today}
+              defaultValue={raw.to}
+              data-testid="mutasi-filter-to"
+              aria-invalid={Boolean(fieldErrors.to)}
+              aria-describedby={describedBy("to") ?? "mutasi-range-hint"}
+              className={inputClass}
+            />
+            {fieldError("to")}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="mutasi-type" className="block text-sm font-semibold">Jenis</label>
+            <select
+              id="mutasi-type"
+              name="type"
+              defaultValue={raw.type}
+              data-testid="mutasi-filter-type"
+              aria-invalid={Boolean(fieldErrors.type)}
+              aria-describedby={describedBy("type")}
+              className={inputClass}
+            >
+              <option value="">Semua</option>
+              <option value="credit">Masuk</option>
+              <option value="debit">Keluar</option>
+            </select>
+            {fieldError("type")}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="mutasi-q" className="block text-sm font-semibold">Cari keterangan</label>
+            <input
+              id="mutasi-q"
+              name="q"
+              type="search"
+              defaultValue={raw.q}
+              data-testid="mutasi-filter-q"
+              aria-invalid={Boolean(fieldErrors.q)}
+              aria-describedby={describedBy("q")}
+              className={inputClass}
+            />
+            {fieldError("q")}
+          </div>
+        </div>
+        <p id="mutasi-range-hint" className="text-sm text-muted-foreground">
+          Rentang tanggal maksimal {MAX_RANGE_DAYS} hari. Jika hanya satu tanggal diisi, rentangnya dilengkapi otomatis.
+        </p>
+        {fieldError("page")}
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="submit"
+            data-testid="mutasi-filter-submit"
+            className="rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground hover:bg-primary-hover"
+          >
+            Terapkan filter
+          </button>
+          {hasFilter && (
+            <Link href="/akun/mutasi" data-testid="mutasi-filter-reset" className="rounded-lg border border-border px-4 py-2 font-semibold hover:bg-muted">
+              Hapus filter
+            </Link>
+          )}
+        </div>
+      </form>
+
+      {result && (
+        <section aria-labelledby="mutasi-result-title" className="space-y-3">
+          <h2 id="mutasi-result-title" className="sr-only">Hasil mutasi</h2>
+          <p data-testid="mutasi-total" role="status" className="text-sm text-muted-foreground">
+            {result.pagination.totalItems} transaksi
+          </p>
+          {result.data.length > 0 ? (
+            <TransactionTable transactions={result.data} caption="Daftar mutasi, terbaru dulu" testIdPrefix="mutasi" />
+          ) : (
+            <p data-testid="mutasi-empty" className="rounded-xl border border-border bg-card p-4 text-muted-foreground">
+              Tidak ada transaksi yang cocok dengan filter.
+            </p>
+          )}
+          <nav aria-label="Halaman mutasi" className="flex flex-wrap items-center justify-between gap-3">
+            {result.pagination.page > 1 ? (
+              <Link href={pageHref(result.pagination.page - 1)} data-testid="mutasi-prev" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                ← Sebelumnya
+              </Link>
+            ) : (
+              <span />
+            )}
+            <p data-testid="mutasi-page-info" className="text-sm">
+              Halaman {result.pagination.page} dari {result.pagination.totalPages}
+            </p>
+            {result.pagination.page < result.pagination.totalPages ? (
+              <Link href={pageHref(result.pagination.page + 1)} data-testid="mutasi-next" className="rounded-lg border border-border px-3 py-2 font-semibold hover:bg-muted">
+                Berikutnya →
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        </section>
+      )}
+    </div>
+  );
 }

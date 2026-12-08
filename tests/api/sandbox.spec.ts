@@ -6,11 +6,11 @@ test.describe("POST /api/v1/sandbox/reset", () => {
     const response = await api.post("/api/v1/sandbox/reset", { headers: bearer(token) });
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body).toMatchObject({ message: "Data sandbox sudah dikembalikan ke kondisi awal.", seedVersion: "1.0.0" });
+    expect(body).toMatchObject({ message: "Data sandbox sudah dikembalikan ke kondisi awal.", seedVersion: "1.2.0" });
     expect(Number.isNaN(Date.parse(body.resetAt))).toBe(false);
 
     const me = await (await api.get("/api/v1/me", { headers: bearer(token) })).json();
-    expect(me.balance).toBe(12_500_000);
+    expect(me.balance).toBe(62_500_000);
   });
 
   test("butuh login", async ({ api }) => {

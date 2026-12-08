@@ -39,7 +39,7 @@ test.describe("Masuk", () => {
     await uiLogin(page, "kimi");
     await expect(page).toHaveURL(/\/akun$/);
     await expect(page.getByTestId("header-user-name")).toHaveText("Kimi Cat");
-    await expect(page.getByTestId("account-balance")).toHaveText("Rp12.500.000");
+    await expect(page.getByTestId("account-balance")).toHaveText("Rp62.500.000");
     await expect(page.getByTestId("demo-banner")).toBeVisible();
   });
 
@@ -58,6 +58,7 @@ test.describe("Masuk", () => {
     await uiLogin(page, "mendung");
     await expect(page.getByTestId("login-submit")).toBeDisabled();
     await expect(page.getByTestId("header-user-name")).toHaveText("Mendung Kelabu", { timeout: 15_000 });
+    await expect(page.getByTestId("header-avatar")).toHaveAttribute("src", /mendung\.webp/);
   });
 
   test("3 kali password salah mengunci login 5 menit", async ({ page }) => {

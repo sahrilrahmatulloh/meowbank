@@ -1,10 +1,11 @@
-import { expect, test, uiLogin } from "../support/fixtures";
+import { expect, test, uiLogin, uiLogout } from "../support/fixtures";
 
 const PAGES = [
   { testId: "nav-transfer", path: "/akun/transfer", title: "Transfer" },
   { testId: "nav-mutasi", path: "/akun/mutasi", title: "Mutasi" },
   { testId: "nav-penerima", path: "/akun/penerima", title: "Penerima Favorit" },
   { testId: "nav-mode-latihan", path: "/akun/mode-latihan", title: "Mode Latihan" },
+  { testId: "nav-pengaturan", path: "/akun/pengaturan", title: "Profil dan Pengaturan" },
 ];
 
 test.describe("Kerangka setelah login", () => {
@@ -13,12 +14,11 @@ test.describe("Kerangka setelah login", () => {
     await expect(page).toHaveURL(/\/akun$/);
   });
 
-  test("navigasi ke halaman yang belum dibangun menampilkan Segera hadir", async ({ page }) => {
+  test("navigasi ke semua halaman akun", async ({ page }) => {
     for (const item of PAGES) {
       await page.getByTestId(item.testId).click();
       await expect(page).toHaveURL(new RegExp(`${item.path}$`));
       await expect(page.getByTestId("page-title")).toHaveText(item.title);
-      await expect(page.getByTestId("coming-soon")).toContainText("Segera hadir");
       await expect(page.getByTestId(item.testId)).toHaveAttribute("aria-current", "page");
     }
     await page.getByTestId("nav-beranda").click();
@@ -30,7 +30,7 @@ test.describe("Kerangka setelah login", () => {
     await expect(page.getByTestId("profile-name")).toHaveText("Kimi Cat");
     await expect(page.getByTestId("profile-account-number")).toHaveText("7701000001");
     await expect(page.getByTestId("profile-email")).toHaveText("kimi@meowbank.test");
-    await expect(page.getByTestId("sandbox-seed-version")).toHaveText("1.0.0");
+    await expect(page.getByTestId("sandbox-seed-version")).toHaveText("1.2.0");
     await expect(page.getByTestId("sandbox-expires-at")).toContainText(/\d{4} pukul \d{2}\.\d{2} WIB/);
   });
 
@@ -42,7 +42,7 @@ test.describe("Kerangka setelah login", () => {
   });
 
   test("Keluar kembali ke halaman Masuk dan sesi tidak berlaku lagi", async ({ page }) => {
-    await page.getByTestId("header-logout").click();
+    await uiLogout(page);
     await expect(page).toHaveURL(/\/masuk\?keluar=1$/);
     await expect(page.getByTestId("login-notice")).toContainText("sudah keluar");
     await page.goto("/akun");
@@ -89,7 +89,7 @@ test("reset di Pengaturan membuka kunci login akun lain di sesi browser yang sam
   await page.getByTestId("nav-pengaturan").click();
   await page.getByTestId("settings-reset").click();
   await expect(page.getByTestId("settings-reset-status")).toBeVisible();
-  await page.getByTestId("header-logout").click();
+  await uiLogout(page);
   await expect(page).toHaveURL(/\/masuk\?keluar=1$/);
 
   await uiLogin(page, "oyen");

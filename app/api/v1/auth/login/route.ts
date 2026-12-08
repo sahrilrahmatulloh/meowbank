@@ -1,6 +1,6 @@
 import { SESSION_COOKIE, SESSION_IDLE_SECONDS } from "@/lib/config";
 import { login } from "@/lib/server/auth";
-import { getClientId, isSecureRequest, json, readJson, route } from "@/lib/server/http";
+import { getClientId, isSecureRequest, json, methodNotAllowed, readJson, route } from "@/lib/server/http";
 
 export const POST = route(async (request) => {
   const result = await login(await readJson(request), getClientId(request));
@@ -27,3 +27,6 @@ export const POST = route(async (request) => {
   });
   return response;
 });
+
+const notAllowed = methodNotAllowed("POST");
+export { notAllowed as GET, notAllowed as PUT, notAllowed as PATCH, notAllowed as DELETE };

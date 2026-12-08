@@ -37,7 +37,7 @@ export default function ResetSandbox() {
         {pending ? "Mereset…" : "Reset data sandbox"}
       </button>
       <p className="text-sm text-muted-foreground">
-        Mengembalikan saldo, mutasi, penerima, profil, dan kunci login ke kondisi awal.
+        Mengembalikan saldo, mutasi, penerima, profil, notifikasi, Mode Latihan, dan kunci login ke kondisi awal.
       </p>
       <div aria-live="polite">
         {status && (
