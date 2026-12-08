@@ -1,0 +1,68 @@
+import Link from "next/link";
+
+import DemoAccountsTable from "@/components/DemoAccountsTable";
+import PublicHeader from "@/components/PublicHeader";
+import SiteFooter from "@/components/SiteFooter";
+import { BELAJARAUTOMATION_URL, DEMO_LABEL } from "@/lib/config";
+
+const PRACTICE = [
+  { title: "Test manual", body: "Tulis test case, eksplorasi, validasi form, dan bug report." },
+  { title: "Automation UI", body: "Locator, assertion, alur login, wait, dan emulasi mobile dengan Playwright." },
+  { title: "API testing", body: "Token Bearer, kode status, format error, dan validasi respons di /api/v1." },
+];
+
+export default function HomePage() {
+  return (
+    <>
+      <PublicHeader />
+      <main id="konten" className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-4 py-10">
+        <section aria-labelledby="home-title" className="space-y-4">
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">{DEMO_LABEL}</p>
+          <h1 id="home-title" data-testid="home-title" className="text-3xl font-bold sm:text-4xl">
+            MeowBank, bank digital tiruan untuk latihan testing
+          </h1>
+          <p data-testid="home-intro" className="max-w-2xl text-lg text-muted-foreground">
+            Coba alur yang lazim di aplikasi bank: masuk, cek saldo, transfer, dan mutasi. Semua uang, rekening, dan
+            data di sini fiktif, jadi aman diuji sesuka hati. Setiap login mendapat data sandbox sendiri.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/masuk"
+              data-testid="home-login"
+              className="rounded-lg bg-primary px-4 py-2.5 font-semibold text-primary-foreground hover:bg-primary-hover"
+            >
+              Masuk dengan akun demo
+            </Link>
+            <Link href="/api/docs" data-testid="home-api-docs" className="rounded-lg border border-border bg-card px-4 py-2.5 font-semibold hover:bg-muted">
+              Dokumentasi API
+            </Link>
+            <a href={BELAJARAUTOMATION_URL} data-testid="home-belajarautomation" className="rounded-lg border border-border bg-card px-4 py-2.5 font-semibold hover:bg-muted">
+              Materi di belajarautomation
+            </a>
+          </div>
+        </section>
+
+        <section aria-labelledby="practice-title" className="space-y-4">
+          <h2 id="practice-title" className="text-xl font-bold">Apa yang bisa dilatih</h2>
+          <ul className="grid gap-4 sm:grid-cols-3">
+            {PRACTICE.map((item) => (
+              <li key={item.title} className="rounded-xl border border-border bg-card p-4">
+                <h3 className="font-semibold">{item.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="accounts-title" className="space-y-4">
+          <h2 id="accounts-title" className="text-xl font-bold">Akun demo</h2>
+          <p className="text-muted-foreground">
+            Tidak perlu mendaftar. Pakai salah satu akun berikut; masing-masing punya perilaku berbeda untuk melatih skenario tertentu.
+          </p>
+          <DemoAccountsTable />
+        </section>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

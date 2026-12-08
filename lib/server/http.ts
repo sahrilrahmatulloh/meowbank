@@ -1,0 +1,88 @@
+import "server-only";
+
+import { NextResponse, type NextRequest } from "next/server";
+
+import { CLIENT_COOKIE, CLIENT_ID_HEADER, SESSION_COOKIE } from "@/lib/config";
+import { applyAccountDelay, authenticate, type Session } from "./auth";
+import { ApiError, errors } from "./errors";
+import { StoreNotConfiguredError } from "./store";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+export function json(body: unknown, status = 200, headers?: Record<string, string>) {
+  return NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } });
+}
+
+export function noContent() {
+  return new NextResponse(null, { status: 204, headers: NO_STORE });
+}
+
+export function errorResponse(error: unknown) {
+  if (error instanceof ApiError) return json(error.toBody(), error.status, error.headers);
+  if (error instanceof StoreNotConfiguredError) return errorResponse(errors.serviceUnavailable());
+  console.error("[meowbank] Error tak terduga:", error);
+  return json({ error: { code: "INTERNAL_ERROR", message: "Terjadi kesalahan di server. Coba lagi nanti." } }, 500);
+}
+
+/** Membungkus Route Handler agar setiap error keluar dengan format seragam (FR-10). */
+export function route<C>(handler: (request: NextRequest, context: C) => Promise<Response>) {
+  return async (request: NextRequest, context: C) => {
+    try {
+      return await handler(request, context);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export async function readJson(request: NextRequest): Promise<unknown> {
+  const text = await request.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw errors.invalidJson();
+  }
+}
+
+/**
+ * Token dari header `Authorization: Bearer <token>`; bila tidak ada, dari cookie sesi
+ * yang dipasang saat login lewat web. Header yang ada tetapi salah format ditolak.
+ */
+export function getToken(request: NextRequest): string | null {
+  const header = request.headers.get("authorization");
+  if (header !== null) {
+    const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+    if (!match) throw errors.unauthorized();
+    return match[1];
+  }
+  return request.cookies.get(SESSION_COOKIE)?.value ?? null;
+}
+
+const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Identitas klien untuk kunci login: header `X-Client-Id`, lalu cookie `mb_client`
+ * (dipasang proxy untuk browser), lalu alamat IP.
+ */
+export function getClientId(request: NextRequest): string {
+  const header = request.headers.get(CLIENT_ID_HEADER);
+  if (header && CLIENT_ID_PATTERN.test(header)) return `h:${header}`;
+  const cookie = request.cookies.get(CLIENT_COOKIE)?.value;
+  if (cookie && CLIENT_ID_PATTERN.test(cookie)) return `c:${cookie}`;
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  return `ip:${ip}`;
+}
+
+export function isSecureRequest(request: NextRequest) {
+  return request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https";
+}
+
+/** Route Handler yang butuh login. Akun lambat ditunda di sini, setelah token valid. */
+export function authedRoute<C>(handler: (request: NextRequest, session: Session, context: C) => Promise<Response>) {
+  return route<C>(async (request, context) => {
+    const session = await authenticate(getToken(request));
+    await applyAccountDelay(session.username);
+    return handler(request, session, context);
+  });
+}
