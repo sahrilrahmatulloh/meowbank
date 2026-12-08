@@ -28,6 +28,8 @@ export type ErrorCode =
   | "PAYEE_LIMIT_REACHED"
   | "NOTIFICATION_NOT_FOUND"
   | "SERVICE_UNAVAILABLE"
+  | "SANDBOX_BUSY"
+  | "RATE_LIMITED"
   | "INTERNAL_ERROR";
 
 export type FieldErrors = Record<string, string>;
@@ -83,6 +85,13 @@ export const errors = {
   conflict: (code: ErrorCode, message: string, field: string) => new ApiError(409, code, message, { [field]: message }),
   randomError: () =>
     new ApiError(500, "INTERNAL_ERROR", "Terjadi gangguan sementara (Mode Latihan: error acak). Silakan coba lagi."),
+  rateLimited: (retryAfterSeconds: number, limit: number) =>
+    new ApiError(429, "RATE_LIMITED", `Terlalu banyak permintaan (maksimal ${limit} per menit). Coba lagi dalam ${retryAfterSeconds} detik.`, undefined, {
+      "Retry-After": String(retryAfterSeconds),
+      "X-RateLimit-Limit": String(limit),
+    }),
+  sandboxBusy: () =>
+    new ApiError(503, "SANDBOX_BUSY", "Sandbox sedang memproses permintaan lain. Coba lagi sebentar.", undefined, { "Retry-After": "1" }),
   serviceUnavailable: () =>
     new ApiError(503, "SERVICE_UNAVAILABLE", "Layanan sandbox belum siap. Coba lagi nanti."),
 };

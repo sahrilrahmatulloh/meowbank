@@ -8,6 +8,7 @@
 
 ### Perubahan di Versi 0.2
 - Tambah FR-12 Notifikasi (permintaan pemilik, 8 Desember 2026).
+- FR-05: aturan transfer yang sebelumnya belum tertulis (hasil audit AUD-06 dan AUD-13). FR-10: `GET /payees/{id}`.
 - FR-02: setiap akun demo punya foto profil karakter sendiri.
 - FR-07 dan FR-09 dikerjakan lebih awal bersama Tahap 2.
 
@@ -120,7 +121,10 @@ Antarmuka berbahasa Indonesia. Endpoint, nama field, dan kode error API berbahas
   - Batas harian Rp50.000.000 per akun.
   - Saldo tidak cukup (termasuk biaya) ditolak.
   - Tidak bisa transfer ke rekening sendiri.
-  - Nominal hanya angka bulat; input otomatis diberi pemisah ribuan.
+  - Nominal hanya angka bulat dan lebih dari 0; input otomatis diberi pemisah ribuan.
+  - Batas harian dihitung dari nominal saja (tanpa biaya), per hari kalender WIB.
+  - Rekening tujuan boleh milik akun yang login-nya terkunci (`domino`); yang terkunci hanya login-nya.
+  - Di mutasi, nominal dan biaya transfer dicatat sebagai dua baris dengan nomor referensi yang sama.
 - Tombol kirim terkunci setelah diklik sekali agar transfer tidak terkirim ganda.
 
 ## FR-06 — Mutasi
@@ -163,7 +167,7 @@ Pengaturan khusus latihan testing, aktif per sandbox:
 | POST | `/transfers` | Buat transfer (wajib header `Idempotency-Key`) |
 | GET | `/transfers/{id}` | Detail dan bukti transfer |
 | GET, POST | `/payees` | Daftar dan tambah penerima |
-| PATCH, DELETE | `/payees/{id}` | Ubah dan hapus penerima |
+| GET, PATCH, DELETE | `/payees/{id}` | Detail, ubah, dan hapus penerima |
 | POST | `/sandbox/reset` | Reset data |
 | GET, PUT | `/sandbox/settings` | Mode latihan |
 | GET, PATCH, POST | `/notifications`, `/notifications/{id}`, `/notifications/read-all` | Notifikasi (FR-12) |

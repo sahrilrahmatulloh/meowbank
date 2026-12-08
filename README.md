@@ -48,6 +48,8 @@ Jika keduanya kosong, `npm run dev` otomatis memakai penyimpanan **in-memory** (
 |---|---|
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Koneksi Upstash. Hanya dibaca di server. |
 | `SANDBOX_STORE=memory` | Memaksa penyimpanan in-memory (dipakai test). |
+| `SANDBOX_STORE_LATENCY_MS` | Jeda buatan per operasi penyimpanan in-memory, meniru jaringan Upstash agar race condition terlihat di test. |
+| `RATE_LIMIT_PER_MINUTE` | Batas rate limit (bawaan 60). Test memakai 300. Jangan dipasang di Vercel. |
 | `ENABLE_TEST_HOOKS=1` | Mengaktifkan `/api/test-hooks` untuk test. Hanya berlaku bersama `SANDBOX_STORE=memory`. Jangan dipasang di Vercel. |
 
 ## API
@@ -64,7 +66,7 @@ Semua endpoint di `/api/v1`. Ringkasannya juga ada di halaman `/api/docs` (Swagg
 | GET | `/transfers/{id}` | 200 detail dan bukti transfer; 404 `TRANSFER_NOT_FOUND` |
 | GET | `/transactions` | 200 `{ data, pagination, filters }` |
 | GET, POST | `/payees` | Daftar (200) dan tambah penerima (201). Body POST: `{ accountNumber, bankCode?, nickname }` |
-| PATCH, DELETE | `/payees/{id}` | Ubah nama panggilan (200), hapus (204) |
+| GET, PATCH, DELETE | `/payees/{id}` | Detail (200), ubah nama panggilan (200), hapus (204) |
 | GET | `/notifications` | 200 `{ data, unreadCount }` |
 | PATCH | `/notifications/{id}` | Body `{ read: true }` |
 | POST | `/notifications/read-all` | Tandai semua dibaca |
@@ -72,7 +74,9 @@ Semua endpoint di `/api/v1`. Ringkasannya juga ada di halaman `/api/docs` (Swagg
 
 ### Transfer (`POST /transfers`)
 - Header `Idempotency-Key` wajib (1 sampai 100 karakter). Kunci sama + data sama: transfer yang sama dikembalikan, saldo tidak dipotong lagi (`Idempotent-Replayed: true`). Kunci sama + data beda: `409 IDEMPOTENCY_KEY_REUSED`.
-- Body: `{ "accountNumber": "7701000002", "amount": 150000, "note": "opsional, maks. 50 karakter" }`. `amount` harus angka bulat (bukan string).
+- Body: `{ "accountNumber": "7701000002", "amount": 150000, "note": "opsional, maks. 50 karakter" }`. `amount` harus angka bulat lebih dari 0 (bukan string); selain itu `400 VALIDATION_ERROR`.
+- `Idempotency-Key` sama yang dikirim paralel hanya membuat satu transfer: satu `201`, sisanya `200` dengan transfer yang sama.
+- Di mutasi, nominal dan biaya dicatat dua baris dengan nomor referensi yang sama.
 - Aturan (422): `AMOUNT_TOO_SMALL` (< Rp10.000), `AMOUNT_TOO_LARGE` (> Rp25.000.000), `DAILY_LIMIT_EXCEEDED` (total hari ini > Rp50.000.000, WIB), `INSUFFICIENT_BALANCE`, `SAME_ACCOUNT`, `ACCOUNT_NOT_FOUND`.
 - Tahap 2 hanya sesama MeowBank (gratis). FishBank, biaya, OTP di atas Rp1.000.000, dan bukti PDF menyusul di Tahap 3.
 
@@ -91,12 +95,15 @@ Semua endpoint di `/api/v1`. Ringkasannya juga ada di halaman `/api/docs` (Swagg
 ### Mutasi (`GET /transactions`)
 - Query: `from`, `to` (YYYY-MM-DD, WIB, keduanya inklusif, maks. 90 hari; bila hanya satu diisi, yang lain dilengkapi), `type` (`credit` masuk, `debit` keluar), `q` (cari keterangan), `page` (mulai 1), `pageSize` (1 sampai 50, bawaan 10).
 - Urutan terbaru dulu. Halaman di luar jangkauan mengembalikan `data: []`.
+- Tanggal setelah hari ini (WIB) ditolak `400`.
 - Halaman Mutasi di web memakai parameter URL yang sama, mis. `/akun/mutasi?type=credit&page=2`.
 
 - Token dikirim lewat `Authorization: Bearer <token>`. Login dari web juga memasang cookie `mb_session` (httpOnly).
 - Error: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "fields": { "username": "..." } } }`.
-- Kode error: `VALIDATION_ERROR`, `INVALID_JSON`, `IDEMPOTENCY_KEY_REQUIRED` (400), `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `SESSION_EXPIRED` (401), `ACCOUNT_LOCKED`, `LOGIN_TEMPORARILY_LOCKED` (403, dengan `Retry-After`), `NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `TRANSFER_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405, dengan `Allow`), `IDEMPOTENCY_KEY_REUSED` (409), aturan transfer (422, lihat di bawah), `SERVICE_UNAVAILABLE` (503).
+- Kode error: `VALIDATION_ERROR`, `INVALID_JSON`, `IDEMPOTENCY_KEY_REQUIRED` (400), `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `SESSION_EXPIRED` (401), `ACCOUNT_LOCKED`, `LOGIN_TEMPORARILY_LOCKED` (403, dengan `Retry-After`), `NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `TRANSFER_NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405, dengan `Allow`), `IDEMPOTENCY_KEY_REUSED` (409), aturan transfer (422, lihat di bawah), `RATE_LIMITED` (429), `SERVICE_UNAVAILABLE`, `SANDBOX_BUSY` (503).
 - Sesi berakhir setelah 30 menit tanpa aktivitas. Sandbox dihapus 24 jam setelah aktivitas terakhir.
+- Rate limit: 60 permintaan per menit per IP dan per token; lewat batas `429 RATE_LIMITED` dengan `Retry-After`.
+- Permintaan yang mengubah data pada satu sandbox diproses bergiliran, jadi aman dikirim paralel (mis. uji idempotensi dengan `Promise.all`). Bila terlalu lama antre: `503 SANDBOX_BUSY` dengan `Retry-After: 1`.
 - Kunci login (3 kali password salah, 5 menit) dihitung **per klien**: header `X-Client-Id`, lalu cookie browser `mb_client`, lalu alamat IP. Klien API sebaiknya mengirim `X-Client-Id` sendiri.
 
 ```bash
@@ -118,7 +125,8 @@ npm run test:e2e:report           # buka laporan HTML
 
 - Playwright membangun dan menjalankan server sendiri di port `3210` (ubah dengan `TEST_PORT`), dengan `SANDBOX_STORE=memory` dan `ENABLE_TEST_HOOKS=1`. Test tidak butuh jaringan atau token Upstash. Di lokal, server yang sudah berjalan di port itu dipakai ulang.
 - Project: `api` (tanpa browser, `tests/api/`), `desktop-chromium` dan `mobile-chromium` (Pixel 7) untuk `tests/e2e/`.
-- Test API memakai fixture `api` dari `tests/support/fixtures.ts`, yang mengirim `X-Client-Id` unik per test agar kunci login tidak tercampur antar-test paralel.
+- Fixture di `tests/support/fixtures.ts` memberi setiap test `X-Client-Id` dan IP (`X-Forwarded-For`) unik, agar kunci login dan rate limit tidak tercampur antar-test paralel. Ini berlaku untuk fixture `api` dan untuk browser.
+- Penyimpanan in-memory di test diberi jeda 5 ms per operasi (`SANDBOX_STORE_LATENCY_MS`), sehingga test konkurensi di `tests/api/concurrency.spec.ts` benar-benar menguji race condition.
 - Waktu berlalu disimulasikan tanpa menunggu: `page.clock` untuk timer sesi di browser, dan `POST /api/test-hooks` (`expire-session`, `expire-login-lock`) untuk server.
 - Aksesibilitas diperiksa dengan axe di mode terang dan gelap; responsif diperiksa di lebar 360px.
 - CI GitHub Actions (`.github/workflows/ci.yml`) menjalankan lint, build, dan seluruh test di setiap PR ke `develop`.
@@ -133,8 +141,8 @@ npm run test:e2e:report           # buka laporan HTML
 | Beranda akun | `account-name`, `account-number`, `account-number-copy`, `account-number-copy-status`, `account-balance`, `account-balance-toggle`, `account-payees-link`, `account-payees-summary`, `account-shortcut-transfer`, `account-shortcut-mutasi`, `account-shortcut-payees`, `account-shortcut-practice`, `account-promo-link`, `recent-table`, `recent-row` (+ `recent-date`, `recent-description`, `recent-amount`, `recent-balance`, `recent-reference`), `recent-see-all`, `recent-empty` |
 | Transfer | `transfer-step-recipient`, `transfer-step-amount`, `transfer-step-confirm` (`aria-current="step"` untuk langkah aktif), `transfer-balance`, `transfer-payee-<id>`, `transfer-payees-empty`, `transfer-bank`, `transfer-account`, `transfer-account-error`, `transfer-check`, `transfer-account-result`, `transfer-account-name`, `transfer-account-continue`, `transfer-recipient-name`, `transfer-recipient-account`, `transfer-change-recipient`, `transfer-amount`, `transfer-amount-error`, `transfer-note`, `transfer-note-count`, `transfer-note-error`, `transfer-next`, `transfer-confirm` (+ `transfer-confirm-bank`, `-account`, `-name`, `-amount`, `-fee`, `-total`, `-note`), `transfer-edit`, `transfer-submit`, `transfer-error` |
 | Bukti transfer | `receipt-status`, `receipt`, `receipt-reference`, `receipt-time`, `receipt-from`, `receipt-to`, `receipt-bank`, `receipt-amount`, `receipt-fee`, `receipt-total`, `receipt-note`, `receipt-balance`, `receipt-new-transfer`, `receipt-see-mutasi`, `receipt-download` |
-| Mutasi | `mutasi-filter`, `mutasi-filter-from`, `mutasi-filter-to`, `mutasi-filter-type`, `mutasi-filter-q`, `mutasi-filter-submit`, `mutasi-filter-reset`, `mutasi-from-error`, `mutasi-to-error`, `mutasi-type-error`, `mutasi-q-error`, `mutasi-page-error`, `mutasi-total`, `mutasi-table`, `mutasi-row` (atribut `data-type` = `credit`/`debit`; + `mutasi-date`, `mutasi-description`, `mutasi-amount`, `mutasi-balance`, `mutasi-reference`), `mutasi-empty`, `mutasi-prev`, `mutasi-next`, `mutasi-page-info` |
-| Penerima Favorit | `payees-status`, `payees-count`, `payees-empty`, `payee-item` (atribut `data-payee-id`; + `payee-nickname`, `payee-owner`, `payee-bank`, `payee-account`, `payee-transfer`, `payee-edit`, `payee-delete`), `payee-edit-nickname`, `payee-edit-error`, `payee-edit-save`, `payee-edit-cancel`, `payees-add-bank`, `payees-add-account`, `payees-add-account-error`, `payees-add-check`, `payees-add-result`, `payees-add-owner`, `payees-add-nickname`, `payees-add-nickname-error`, `payees-add-error`, `payees-add-save`, `payees-delete-dialog`, `payees-delete-name`, `payees-delete-cancel`, `payees-delete-confirm` |
+| Mutasi | `mutasi-applied-range`, `mutasi-page-out-of-range`, `mutasi-filter`, `mutasi-filter-from`, `mutasi-filter-to`, `mutasi-filter-type`, `mutasi-filter-q`, `mutasi-filter-submit`, `mutasi-filter-reset`, `mutasi-from-error`, `mutasi-to-error`, `mutasi-type-error`, `mutasi-q-error`, `mutasi-page-error`, `mutasi-total`, `mutasi-table`, `mutasi-row` (atribut `data-type` = `credit`/`debit`; + `mutasi-date`, `mutasi-description`, `mutasi-amount`, `mutasi-balance`, `mutasi-reference`), `mutasi-empty`, `mutasi-prev`, `mutasi-next`, `mutasi-page-info` |
+| Penerima Favorit | `payees-limit-reached`, `payees-status`, `payees-count`, `payees-empty`, `payee-item` (atribut `data-payee-id`; + `payee-nickname`, `payee-owner`, `payee-bank`, `payee-account`, `payee-transfer`, `payee-edit`, `payee-delete`), `payee-edit-nickname`, `payee-edit-error`, `payee-edit-save`, `payee-edit-cancel`, `payees-add-bank`, `payees-add-account`, `payees-add-account-error`, `payees-add-check`, `payees-add-result`, `payees-add-owner`, `payees-add-nickname`, `payees-add-nickname-error`, `payees-add-error`, `payees-add-save`, `payees-delete-dialog`, `payees-delete-name`, `payees-delete-cancel`, `payees-delete-confirm` |
 | Mode Latihan | `practice-form`, `practice-bugMode`, `practice-slowNetwork`, `practice-randomErrors`, `practice-save`, `practice-status` |
 | Pengaturan | `profile-avatar`, `profile-name`, `profile-account-number`, `profile-email`, `profile-phone`, `sandbox-expires-at`, `sandbox-seed-version`, `settings-reset`, `settings-reset-status` |
 | Dokumentasi API | `api-docs-title`, `api-docs-placeholder`, `api-docs-endpoints` |

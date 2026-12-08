@@ -2,16 +2,29 @@ import { test as base, expect, type APIRequestContext, type Page } from "@playwr
 
 export const PASSWORD = "meow123";
 
+/** IP palsu yang unik, agar rate limit per IP (AUD-04) tidak tercampur antar-test paralel. */
+export function uniqueIp(): string {
+  const n = () => Math.floor(Math.random() * 254) + 1;
+  return `10.${n()}.${n()}.${n()}`;
+}
+
 /**
- * `api`: klien API dengan X-Client-Id unik per test, agar kunci login (per klien)
- * tidak tercampur antar-test yang berjalan paralel dari IP yang sama.
+ * `api`: klien API dengan X-Client-Id dan IP unik per test, agar kunci login (per klien)
+ * dan rate limit (per IP) tidak tercampur antar-test yang berjalan paralel.
+ * Browser juga mendapat IP unik lewat `extraHTTPHeaders`.
  */
-export const test = base.extend<{ clientId: string; api: APIRequestContext }>({
+export const test = base.extend<{ clientId: string; testIp: string; api: APIRequestContext }>({
   clientId: async ({}, provide, testInfo) => {
     await provide(`test-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}-${Date.now()}`);
   },
-  api: async ({ playwright, baseURL, clientId }, provide) => {
-    const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "X-Client-Id": clientId } });
+  testIp: async ({}, provide) => {
+    await provide(uniqueIp());
+  },
+  extraHTTPHeaders: async ({ testIp }, provide) => {
+    await provide({ "X-Forwarded-For": testIp });
+  },
+  api: async ({ playwright, baseURL, clientId, testIp }, provide) => {
+    const context = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { "X-Client-Id": clientId, "X-Forwarded-For": testIp } });
     await provide(context);
     await context.dispose();
   },

@@ -12,7 +12,7 @@ import {
   TRANSFER_MESSAGES,
   TRANSFER_MIN,
 } from "@/lib/transfer-rules";
-import { saveSession, type Session } from "./auth";
+import { mutateSandbox, type Session } from "./auth";
 import { errors, type FieldErrors } from "./errors";
 import { addTransferNotification } from "./notifications";
 import { isBugActive } from "./practice";
@@ -56,6 +56,7 @@ export function validateTransferInput(body: unknown, truncateLongNote = false): 
   const rawAmount = input.amount;
   if (rawAmount === undefined || rawAmount === null || rawAmount === "") fields.amount = TRANSFER_MESSAGES.amountRequired;
   else if (typeof rawAmount !== "number" || !Number.isSafeInteger(rawAmount)) fields.amount = TRANSFER_MESSAGES.amountInteger;
+  else if (rawAmount <= 0) fields.amount = TRANSFER_MESSAGES.amountPositive;
 
   let note: string | null = null;
   if (input.note !== undefined && input.note !== null) {
@@ -86,73 +87,96 @@ export async function createTransfer(
 
   // BUG-05 (Mode Latihan)
   const input = validateTransferInput(body, isBugActive(session, "BUG-05"));
-  const data = session.data;
   const fingerprint = JSON.stringify(input);
 
-  // Permintaan ulang dengan kunci yang sama tidak membuat transfer kedua (FR-10).
-  const previous = data.idempotency[key];
-  if (previous) {
-    if (previous.fingerprint !== fingerprint) throw errors.idempotencyKeyReused();
-    const transfer = data.transfers.find((t) => t.id === previous.transferId);
-    if (transfer) return { transfer, replayed: true };
-  }
+  // Di bawah kunci sandbox: transfer bersamaan diproses bergiliran dengan saldo terbaru (AUD-01),
+  // dan kunci idempotensi yang sama tidak bisa membuat dua transfer (AUD-02).
+  return mutateSandbox(session, () => {
+    const data = session.data;
 
-  const recipient = findAccount(input.accountNumber, "MEOW");
-  if (!recipient) throw errors.accountNotFound(422);
-  if (recipient.accountNumber === data.profile.accountNumber) {
-    throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
-  }
+    // Permintaan ulang dengan kunci yang sama tidak membuat transfer kedua (FR-10).
+    const previous = data.idempotency[key];
+    if (previous) {
+      if (previous.fingerprint !== fingerprint) throw errors.idempotencyKeyReused();
+      const existing = data.transfers.find((t) => t.id === previous.transferId);
+      if (existing) return { transfer: existing, replayed: true };
+    }
 
-  const fee = FEE_MEOWBANK;
-  const total = input.amount + fee;
-  // BUG-03 (Mode Latihan)
-  const belowMin = isBugActive(session, "BUG-03") ? input.amount <= TRANSFER_MIN : input.amount < TRANSFER_MIN;
-  if (belowMin) throw errors.rule("AMOUNT_TOO_SMALL", TRANSFER_MESSAGES.amountTooSmall, "amount");
-  if (input.amount > TRANSFER_MAX) throw errors.rule("AMOUNT_TOO_LARGE", TRANSFER_MESSAGES.amountTooLarge, "amount");
-  const now = Date.now();
-  if (dailyTransferUsed(session, now) + input.amount > DAILY_TRANSFER_LIMIT) {
-    throw errors.rule("DAILY_LIMIT_EXCEEDED", TRANSFER_MESSAGES.dailyLimit, "amount");
-  }
-  if (total > data.balance) throw errors.rule("INSUFFICIENT_BALANCE", TRANSFER_MESSAGES.insufficientBalance, "amount");
+    const recipient = findAccount(input.accountNumber, "MEOW");
+    if (!recipient) throw errors.accountNotFound(422);
+    if (recipient.accountNumber === data.profile.accountNumber) {
+      throw errors.rule("SAME_ACCOUNT", TRANSFER_MESSAGES.sameAccount, "accountNumber");
+    }
 
-  const sequence = data.nextSequence++;
-  const createdAt = new Date(now).toISOString();
-  const reference = makeReference(now, sequence);
-  const balanceAfter = data.balance - total;
-  const from: Counterparty = { name: data.profile.name, accountNumber: data.profile.accountNumber, bankCode: "MEOW" };
+    const fee = FEE_MEOWBANK;
+    const total = input.amount + fee;
+    // BUG-03 (Mode Latihan)
+    const belowMin = isBugActive(session, "BUG-03") ? input.amount <= TRANSFER_MIN : input.amount < TRANSFER_MIN;
+    if (belowMin) throw errors.rule("AMOUNT_TOO_SMALL", TRANSFER_MESSAGES.amountTooSmall, "amount");
+    if (input.amount > TRANSFER_MAX) throw errors.rule("AMOUNT_TOO_LARGE", TRANSFER_MESSAGES.amountTooLarge, "amount");
+    const now = Date.now();
+    // Batas harian dihitung dari nominal saja (tanpa biaya), per hari kalender WIB (AUD-13).
+    if (dailyTransferUsed(session, now) + input.amount > DAILY_TRANSFER_LIMIT) {
+      throw errors.rule("DAILY_LIMIT_EXCEEDED", TRANSFER_MESSAGES.dailyLimit, "amount");
+    }
+    if (total > data.balance) throw errors.rule("INSUFFICIENT_BALANCE", TRANSFER_MESSAGES.insufficientBalance, "amount");
 
-  const transfer: Transfer = {
-    id: `trf_${randomUUID()}`,
-    reference,
-    status: "SUCCESS",
-    createdAt,
-    from,
-    to: { ...recipient },
-    amount: input.amount,
-    fee,
-    total,
-    note: input.note,
-    balanceAfter,
-  };
-  const transaction: Transaction = {
-    id: `trx_${randomUUID()}`,
-    reference,
-    type: "debit",
-    amount: total,
-    description: `Transfer ke ${recipient.name}${input.note ? ` - ${input.note}` : ""}`,
-    counterparty: { ...recipient },
-    balanceAfter,
-    createdAt,
-    transferId: transfer.id,
-  };
+    const sequence = data.nextSequence++;
+    const createdAt = new Date(now).toISOString();
+    const reference = makeReference(now, sequence);
+    const balanceAfter = data.balance - total;
+    const from: Counterparty = { name: data.profile.name, accountNumber: data.profile.accountNumber, bankCode: "MEOW" };
 
-  data.balance = balanceAfter;
-  data.transfers.push(transfer);
-  data.transactions.unshift(transaction);
-  data.idempotency[key] = { fingerprint, transferId: transfer.id };
-  addTransferNotification(session, transfer);
-  await saveSession(session);
-  return { transfer, replayed: false };
+    const transfer: Transfer = {
+      id: `trf_${randomUUID()}`,
+      reference,
+      status: "SUCCESS",
+      createdAt,
+      from,
+      to: { ...recipient },
+      amount: input.amount,
+      fee,
+      total,
+      note: input.note,
+      balanceAfter,
+    };
+
+    // Mutasi: nominal dan biaya dicatat sebagai baris terpisah dengan referensi sama, sama seperti seed (AUD-06).
+    const lines: Transaction[] = [
+      {
+        id: `trx_${randomUUID()}`,
+        reference,
+        type: "debit",
+        amount: input.amount,
+        description: `Transfer ke ${recipient.name}${input.note ? ` - ${input.note}` : ""}`,
+        counterparty: { ...recipient },
+        balanceAfter: data.balance - input.amount,
+        createdAt,
+        transferId: transfer.id,
+      },
+    ];
+    if (fee > 0) {
+      lines.push({
+        id: `trx_${randomUUID()}`,
+        reference,
+        type: "debit",
+        amount: fee,
+        description: `Biaya transfer ke ${recipient.name}`,
+        counterparty: null,
+        balanceAfter,
+        createdAt,
+        transferId: transfer.id,
+      });
+    }
+
+    data.balance = balanceAfter;
+    data.transfers.push(transfer);
+    // Terbaru dulu: baris biaya (bila ada) di atas baris nominal.
+    data.transactions.unshift(...lines.reverse());
+    data.idempotency[key] = { fingerprint, transferId: transfer.id };
+    addTransferNotification(session, transfer);
+    return { transfer, replayed: false };
+  });
 }
 
 export function getTransfer(session: Session, id: string): Transfer {
@@ -219,11 +243,15 @@ export function parseTransactionQuery(query: TransactionQuery, now = Date.now())
 
   let from = blank(query.from) || null;
   let to = blank(query.to) || null;
+  const today = wibDateKey(now);
+  // Tanggal setelah hari ini (WIB) ditolak, sama dengan batas input di UI (AUD-07).
   if (from && !isValidDateKey(from)) fields.from = "Format tanggal harus YYYY-MM-DD.";
+  else if (from && from > today) fields.from = "Tanggal tidak boleh setelah hari ini.";
   if (to && !isValidDateKey(to)) fields.to = "Format tanggal harus YYYY-MM-DD.";
+  else if (to && to > today) fields.to = "Tanggal tidak boleh setelah hari ini.";
   if (!fields.from && !fields.to && (from || to)) {
     // Hanya salah satu diisi: lengkapi agar rentangnya tetap jelas dan tidak lebih dari 90 hari.
-    if (from && !to) to = wibDateKey(now);
+    if (from && !to) to = today;
     if (to && !from) from = addDays(to, -(MAX_RANGE_DAYS - 1));
     const span = daysBetween(from!, to!);
     if (span < 0) fields.from = "Tanggal awal tidak boleh setelah tanggal akhir.";

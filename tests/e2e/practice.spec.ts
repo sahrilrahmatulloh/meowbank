@@ -27,7 +27,9 @@ test.describe("Mode Latihan", () => {
     await page.getByTestId("transfer-amount").fill("10000");
     await page.getByTestId("transfer-next").click();
     await page.getByTestId("transfer-submit").click();
-    await expect(page.getByTestId("transfer-error")).toHaveText("Nominal minimal Rp10.000.");
+    // Error dari server membawa kembali ke langkah nominal (AUD-10).
+    await expect(page.getByTestId("transfer-step-amount")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("transfer-amount-error")).toHaveText("Nominal minimal Rp10.000.");
 
     await page.getByTestId("nav-pengaturan").click();
     await page.getByTestId("settings-reset").click();

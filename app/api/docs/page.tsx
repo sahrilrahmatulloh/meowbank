@@ -15,7 +15,7 @@ const ENDPOINTS = [
   { method: "POST", path: "/api/v1/transfers", body: "Transfer sesama MeowBank. Header Idempotency-Key wajib. Body: { accountNumber, amount, note? }." },
   { method: "GET", path: "/api/v1/transfers/{id}", body: "Detail dan bukti transfer." },
   { method: "GET, POST", path: "/api/v1/payees", body: "Daftar dan tambah penerima favorit. Body POST: { accountNumber, bankCode?, nickname }." },
-  { method: "PATCH, DELETE", path: "/api/v1/payees/{id}", body: "Ubah nama panggilan ({ nickname }) dan hapus penerima." },
+  { method: "GET, PATCH, DELETE", path: "/api/v1/payees/{id}", body: "Detail, ubah nama panggilan ({ nickname }), dan hapus penerima." },
   { method: "GET", path: "/api/v1/notifications", body: "Notifikasi terbaru dulu, beserta unreadCount." },
   { method: "PATCH", path: "/api/v1/notifications/{id}", body: "Tandai dibaca: { read: true }." },
   { method: "POST", path: "/api/v1/notifications/read-all", body: "Tandai semua notifikasi dibaca." },
@@ -53,6 +53,14 @@ export default function ApiDocsPage() {
             <li>
               Kunci login 5 menit dihitung per klien: kirim header <code>X-Client-Id</code> agar percobaan login kamu tidak tercampur dengan
               klien lain di alamat IP yang sama.
+            </li>
+            <li>
+              Rate limit: 60 permintaan per menit per IP dan per token. Lewat batas: <code>429 RATE_LIMITED</code> dengan header{" "}
+              <code>Retry-After</code>.
+            </li>
+            <li>
+              Permintaan yang mengubah data pada satu sandbox diproses bergiliran, jadi aman dikirim paralel. Bila terlalu lama antre:{" "}
+              <code>503 SANDBOX_BUSY</code>.
             </li>
           </ul>
         </section>

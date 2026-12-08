@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { formatRupiah } from "@/lib/format";
-import { saveSession, type Session } from "./auth";
+import { mutateSandbox, type Session } from "./auth";
 import { errors } from "./errors";
 import type { AppNotification, Transfer } from "./seed";
 
@@ -15,7 +15,7 @@ export function listNotifications(session: Session) {
   return { data, unreadCount: data.filter((n) => !n.read).length };
 }
 
-/** Dipanggil saat transfer berhasil (sebelum sesi disimpan oleh pemanggil). */
+/** Dipanggil di dalam `mutateSandbox()` saat transfer berhasil. */
 export function addTransferNotification(session: Session, transfer: Transfer) {
   const notification: AppNotification = {
     id: `ntf_${randomUUID()}`,
@@ -30,17 +30,20 @@ export function addTransferNotification(session: Session, transfer: Transfer) {
 }
 
 export async function setNotificationRead(session: Session, id: string, body: unknown): Promise<AppNotification> {
-  const notification = session.data.notifications.find((n) => n.id === id);
-  if (!notification) throw errors.notificationNotFound();
-  const read = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
-  if (typeof read.read !== "boolean") throw errors.validation({ read: "Wajib diisi dengan true atau false." });
-  notification.read = read.read;
-  await saveSession(session);
-  return notification;
+  const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  if (typeof input.read !== "boolean") throw errors.validation({ read: "Wajib diisi dengan true atau false." });
+  const read = input.read;
+  return mutateSandbox(session, () => {
+    const notification = session.data.notifications.find((n) => n.id === id);
+    if (!notification) throw errors.notificationNotFound();
+    notification.read = read;
+    return notification;
+  });
 }
 
 export async function markAllNotificationsRead(session: Session) {
-  session.data.notifications.forEach((n) => (n.read = true));
-  await saveSession(session);
-  return listNotifications(session);
+  return mutateSandbox(session, () => {
+    session.data.notifications.forEach((n) => (n.read = true));
+    return listNotifications(session);
+  });
 }

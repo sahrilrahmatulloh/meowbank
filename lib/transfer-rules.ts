@@ -21,6 +21,7 @@ export const TRANSFER_MESSAGES = {
   sameAccount: "Tidak bisa transfer ke rekening sendiri.",
   amountRequired: "Nominal wajib diisi.",
   amountInteger: "Nominal harus berupa angka bulat.",
+  amountPositive: "Nominal harus lebih dari 0.",
   amountTooSmall: `Nominal minimal ${formatRupiah(TRANSFER_MIN)}.`,
   amountTooLarge: `Nominal maksimal ${formatRupiah(TRANSFER_MAX)} per transaksi.`,
   dailyLimit: `Melebihi batas transfer harian ${formatRupiah(DAILY_TRANSFER_LIMIT)}.`,

@@ -20,4 +20,4 @@ export const POST = route(async (request) => {
   }
   if (!ok) throw errors.notFound();
   return json({ ok: true });
-});
+}, { rateLimit: false });

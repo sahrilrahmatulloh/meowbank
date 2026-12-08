@@ -17,23 +17,27 @@ import { getStore } from "./store";
 
 /**
  * Satu login = satu sesi = satu sandbox baru dari seed (PRD Bagian 4).
- * Disimpan sebagai satu kunci agar setiap permintaan cukup satu baca dan satu tulis.
+ *
+ * Disimpan dalam dua kunci agar permintaan bersamaan tidak saling menimpa (AUD-01):
+ * - `mb:session:{hash token}` — metadata kecil; diperbarui setiap permintaan (waktu aktivitas).
+ * - `mb:sandbox:{sandboxId}` — data sandbox; hanya ditulis lewat `mutateSandbox()` di bawah kunci.
  */
-export interface SessionRecord {
+export interface SessionMeta {
   sandboxId: string;
   username: string;
   clientId: string;
-  seedVersion: string;
   createdAt: number;
   lastActivityAt: number;
   /** Ditandai saat sesi terdeteksi melewati batas tanpa aktivitas. */
   expired?: boolean;
+}
+
+interface SandboxRecord {
+  seedVersion: string;
   data: SandboxData;
 }
 
-export interface Session extends SessionRecord {
-  key: string;
-}
+export interface Session extends SessionMeta, SandboxRecord {}
 
 interface LoginLock {
   failures: number;
@@ -48,6 +52,8 @@ interface ClientRecord {
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 // Token tidak pernah disimpan mentah: kunci Redis memakai hash-nya.
 const sessionKey = (token: string) => `mb:session:${hash(token)}`;
+const sandboxKey = (sandboxId: string) => `mb:sandbox:${sandboxId}`;
+const lockKey = (sandboxId: string) => `mb:lock:${sandboxId}`;
 const clientKey = (clientId: string) => `mb:client:${hash(clientId)}`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -69,7 +75,7 @@ export function validateLogin(body: unknown): { username: string; password: stri
 }
 
 export type LoginResult =
-  | { kind: "session"; token: string; session: SessionRecord }
+  | { kind: "session"; token: string; session: Session }
   | { kind: "otp-required"; username: string };
 
 export async function login(body: unknown, clientId: string): Promise<LoginResult> {
@@ -111,17 +117,11 @@ export async function login(body: unknown, clientId: string): Promise<LoginResul
   if (account.behavior === "otp") return { kind: "otp-required", username };
 
   const token = randomBytes(32).toString("base64url");
-  const session: SessionRecord = {
-    sandboxId: `sbx_${randomUUID()}`,
-    username,
-    clientId,
-    seedVersion: SEED_VERSION,
-    createdAt: now,
-    lastActivityAt: now,
-    data: createSeed(username),
-  };
-  await store.set(sessionKey(token), session, SANDBOX_TTL_SECONDS);
-  return { kind: "session", token, session };
+  const meta: SessionMeta = { sandboxId: `sbx_${randomUUID()}`, username, clientId, createdAt: now, lastActivityAt: now };
+  const sandbox: SandboxRecord = { seedVersion: SEED_VERSION, data: createSeed(username) };
+  await store.set(sandboxKey(meta.sandboxId), sandbox, SANDBOX_TTL_SECONDS);
+  await store.set(sessionKey(token), meta, SANDBOX_TTL_SECONDS);
+  return { kind: "session", token, session: { ...meta, ...sandbox } };
 }
 
 /**
@@ -132,18 +132,55 @@ export async function authenticate(token: string | null): Promise<Session> {
   if (!token) throw errors.unauthorized();
   const store = getStore();
   const key = sessionKey(token);
-  const record = await store.get<SessionRecord>(key);
-  if (!record) throw errors.unauthorized();
+  const meta = await store.get<SessionMeta>(key);
+  if (!meta) throw errors.unauthorized();
 
   const now = Date.now();
-  if (record.expired || now - record.lastActivityAt > SESSION_IDLE_SECONDS * 1000) {
-    if (!record.expired) await store.set(key, { ...record, expired: true }, SANDBOX_TTL_SECONDS);
+  if (meta.expired || now - meta.lastActivityAt > SESSION_IDLE_SECONDS * 1000) {
+    if (!meta.expired) await store.set(key, { ...meta, expired: true }, SANDBOX_TTL_SECONDS);
     throw errors.sessionExpired();
   }
 
-  const updated: SessionRecord = { ...record, lastActivityAt: now, data: normalizeData(record.data) };
-  await store.set(key, updated, SANDBOX_TTL_SECONDS);
-  return { ...updated, key };
+  // Hanya metadata yang ditulis; data sandbox cukup dibaca dan diperpanjang umurnya.
+  const updated: SessionMeta = { ...meta, lastActivityAt: now };
+  const [sandbox] = await Promise.all([
+    store.get<SandboxRecord>(sandboxKey(meta.sandboxId)),
+    store.set(key, updated, SANDBOX_TTL_SECONDS),
+    store.expire(sandboxKey(meta.sandboxId), SANDBOX_TTL_SECONDS),
+  ]);
+  // Sesi format lama (sebelum AUD-01) tidak punya kunci sandbox terpisah: minta masuk ulang.
+  if (!sandbox) throw errors.unauthorized();
+  return { ...updated, seedVersion: sandbox.seedVersion, data: normalizeData(sandbox.data) };
+}
+
+const LOCK_TTL_MS = 10_000;
+const LOCK_WAIT_MS = 8_000;
+
+/**
+ * Menjalankan perubahan data sandbox di bawah kunci per sandbox, dengan data terbaru (AUD-01, AUD-02).
+ * Permintaan bersamaan pada sandbox yang sama diproses bergiliran. `change` boleh melempar ApiError;
+ * dalam hal itu tidak ada yang ditulis. Setelah selesai, `session.data` berisi data terbaru.
+ */
+export async function mutateSandbox<T>(session: Session, change: () => T | Promise<T>): Promise<T> {
+  const store = getStore();
+  const lock = lockKey(session.sandboxId);
+  const owner = randomUUID();
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  while (!(await store.setIfAbsent(lock, owner, LOCK_TTL_MS))) {
+    if (Date.now() > deadline) throw errors.sandboxBusy();
+    await sleep(20 + Math.random() * 40);
+  }
+  try {
+    const fresh = await store.get<SandboxRecord>(sandboxKey(session.sandboxId));
+    if (!fresh) throw errors.unauthorized();
+    session.seedVersion = fresh.seedVersion;
+    session.data = normalizeData(fresh.data);
+    const result = await change();
+    await store.set(sandboxKey(session.sandboxId), { seedVersion: session.seedVersion, data: session.data }, SANDBOX_TTL_SECONDS);
+    return result;
+  } finally {
+    await store.delIfEquals(lock, owner);
+  }
 }
 
 /** Sesi yang dibuat sebelum field baru ditambahkan tetap bisa dipakai. */
@@ -158,28 +195,25 @@ function normalizeData(data: SandboxData): SandboxData {
   };
 }
 
-export async function saveSession(session: Session) {
-  const { key, ...record } = session;
-  await getStore().set(key, record, SANDBOX_TTL_SECONDS);
-}
-
 /** Menghapus sesi beserta sandboxnya. Mengembalikan false bila token tidak dikenal. */
-export async function logout(token: string | null): Promise<SessionRecord | null> {
+export async function logout(token: string | null): Promise<SessionMeta | null> {
   if (!token) return null;
   const store = getStore();
   const key = sessionKey(token);
-  const record = await store.get<SessionRecord>(key);
-  if (!record) return null;
-  await store.del(key);
-  return record;
+  const meta = await store.get<SessionMeta>(key);
+  if (!meta) return null;
+  await Promise.all([store.del(key), store.del(sandboxKey(meta.sandboxId))]);
+  return meta;
 }
 
 /** Reset data (FR-08): sandbox kembali ke seed dan kunci login klien ini dibuka. */
 export async function resetSandbox(session: Session): Promise<Session> {
-  const reset: Session = { ...session, seedVersion: SEED_VERSION, data: createSeed(session.username) };
-  await saveSession(reset);
+  await mutateSandbox(session, () => {
+    session.seedVersion = SEED_VERSION;
+    session.data = createSeed(session.username);
+  });
   await getStore().del(clientKey(session.clientId));
-  return reset;
+  return session;
 }
 
 // --- Hook test (hanya aktif dengan ENABLE_TEST_HOOKS=1 dan penyimpanan in-memory) ---
@@ -187,10 +221,10 @@ export async function resetSandbox(session: Session): Promise<Session> {
 export async function testExpireSession(token: string): Promise<boolean> {
   const store = getStore();
   const key = sessionKey(token);
-  const record = await store.get<SessionRecord>(key);
-  if (!record) return false;
-  record.lastActivityAt = Date.now() - (SESSION_IDLE_SECONDS + 60) * 1000;
-  await store.set(key, record, SANDBOX_TTL_SECONDS);
+  const meta = await store.get<SessionMeta>(key);
+  if (!meta) return false;
+  meta.lastActivityAt = Date.now() - (SESSION_IDLE_SECONDS + 60) * 1000;
+  await store.set(key, meta, SANDBOX_TTL_SECONDS);
   return true;
 }
 

@@ -65,6 +65,8 @@ export default function PayeeManager({
   const dialog = useRef<HTMLDialogElement>(null);
   const [deleting, setDeleting] = useState<Payee | null>(null);
 
+  const atLimit = payees.length >= maxPayees;
+
   function handleError(error: ApiErrorBody): boolean {
     if (isSessionError(error)) {
       router.replace("/masuk?sesi=berakhir");
@@ -248,47 +250,55 @@ export default function PayeeManager({
 
       <section aria-labelledby="payees-add-title" className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <h2 id="payees-add-title" className="text-lg font-bold">Tambah penerima</h2>
+        {atLimit && (
+          <p data-testid="payees-limit-reached" className="rounded-lg bg-muted p-3 font-medium">
+            Maksimal {maxPayees} penerima favorit. Hapus salah satu untuk menambah penerima baru.
+          </p>
+        )}
+        {/* Dinonaktifkan saat batas tercapai (AUD-11); server tetap menolak dengan PAYEE_LIMIT_REACHED. */}
         <form noValidate onSubmit={checkAccount} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-start">
-          <div className="space-y-1">
-            <label htmlFor="payees-bank" className="block font-semibold">Bank</label>
-            <select
-              id="payees-bank"
-              data-testid="payees-add-bank"
-              value={bankCode}
-              onChange={(e) => {
-                setBankCode(e.target.value as BankCode);
-                setChecked(null);
-              }}
-              className={input}
-            >
-              <option value="MEOW">MeowBank</option>
-              <option value="FISH">FishBank</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="payees-account" className="block font-semibold">Nomor rekening</label>
-            <input
-              id="payees-account"
-              data-testid="payees-add-account"
-              inputMode="numeric"
-              autoComplete="off"
-              value={accountNumber}
-              onChange={(e) => {
-                setAccountNumber(e.target.value);
-                setChecked(null);
-              }}
-              aria-invalid={Boolean(addErrors.accountNumber)}
-              aria-describedby={addErrors.accountNumber ? "payees-add-account-error" : undefined}
-              className={input}
-            />
-            <FieldError id="payees-add-account-error" message={addErrors.accountNumber} />
-          </div>
-          <button type="submit" data-testid="payees-add-check" disabled={busy} className={`${secondaryBtn} sm:mt-7`}>
-            Cek rekening
-          </button>
+          <fieldset disabled={atLimit} className="contents">
+            <div className="space-y-1">
+              <label htmlFor="payees-bank" className="block font-semibold">Bank</label>
+              <select
+                id="payees-bank"
+                data-testid="payees-add-bank"
+                value={bankCode}
+                onChange={(e) => {
+                  setBankCode(e.target.value as BankCode);
+                  setChecked(null);
+                }}
+                className={input}
+              >
+                <option value="MEOW">MeowBank</option>
+                <option value="FISH">FishBank</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="payees-account" className="block font-semibold">Nomor rekening</label>
+              <input
+                id="payees-account"
+                data-testid="payees-add-account"
+                inputMode="numeric"
+                autoComplete="off"
+                value={accountNumber}
+                onChange={(e) => {
+                  setAccountNumber(e.target.value);
+                  setChecked(null);
+                }}
+                aria-invalid={Boolean(addErrors.accountNumber)}
+                aria-describedby={addErrors.accountNumber ? "payees-add-account-error" : undefined}
+                className={input}
+              />
+              <FieldError id="payees-add-account-error" message={addErrors.accountNumber} />
+            </div>
+            <button type="submit" data-testid="payees-add-check" disabled={busy} className={`${secondaryBtn} sm:mt-7`}>
+              Cek rekening
+            </button>
+          </fieldset>
         </form>
 
-        {checked && (
+        {checked && !atLimit && (
           <form noValidate onSubmit={save} data-testid="payees-add-result" className="space-y-3 rounded-xl bg-muted p-4">
             <p>
               Nama pemilik: <span data-testid="payees-add-owner" className="font-semibold">{checked.name}</span> ({BANK_NAMES[checked.bankCode]})
