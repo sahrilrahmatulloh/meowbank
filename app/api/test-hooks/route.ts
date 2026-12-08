@@ -1,5 +1,6 @@
 import { testExpireLoginLock, testExpireSession } from "@/lib/server/auth";
 import { errors } from "@/lib/server/errors";
+import { testExpireOtp } from "@/lib/server/otp";
 import { getClientId, getToken, json, readJson, route } from "@/lib/server/http";
 import { testHooksEnabled } from "@/lib/server/store";
 
@@ -9,12 +10,14 @@ import { testHooksEnabled } from "@/lib/server/store";
  */
 export const POST = route(async (request) => {
   if (!testHooksEnabled()) throw errors.notFound();
-  const body = (await readJson(request)) as { action?: string; username?: string };
+  const body = (await readJson(request)) as { action?: string; username?: string; otpToken?: string };
 
   let ok = false;
   if (body.action === "expire-session") {
     const token = getToken(request);
     ok = token ? await testExpireSession(token) : false;
+  } else if (body.action === "expire-otp" && body.otpToken) {
+    ok = await testExpireOtp(body.otpToken);
   } else if (body.action === "expire-login-lock" && body.username) {
     ok = await testExpireLoginLock(getClientId(request), body.username);
   }

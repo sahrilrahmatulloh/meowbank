@@ -2,8 +2,8 @@ import "server-only";
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { CLIENT_COOKIE, CLIENT_ID_HEADER, SESSION_COOKIE } from "@/lib/config";
-import { applyAccountDelay, authenticate, type Session } from "./auth";
+import { CLIENT_COOKIE, CLIENT_ID_HEADER, SESSION_COOKIE, SESSION_IDLE_SECONDS } from "@/lib/config";
+import { applyAccountDelay, authenticate, type LoginResult, type Session } from "./auth";
 import { ApiError, errors } from "./errors";
 import { applyRandomError, applySlowNetwork } from "./practice";
 import { clientIp, enforceRateLimit } from "./rate-limit";
@@ -109,4 +109,16 @@ export function authedRoute<C>(
  */
 export function methodNotAllowed(allow: string) {
   return async () => errorResponse(errors.methodNotAllowed(allow));
+}
+
+/** Respons login berhasil: token Bearer untuk klien API, cookie httpOnly untuk web. Dipakai login dan OTP. */
+export function sessionResponse(request: NextRequest, result: Extract<LoginResult, { kind: "session" }>) {
+  const response = json({
+    token: result.token,
+    tokenType: "Bearer",
+    expiresIn: SESSION_IDLE_SECONDS,
+    user: { username: result.session.username, name: result.session.data.profile.name },
+  });
+  response.cookies.set(SESSION_COOKIE, result.token, { httpOnly: true, sameSite: "lax", secure: isSecureRequest(request), path: "/" });
+  return response;
 }

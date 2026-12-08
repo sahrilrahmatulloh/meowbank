@@ -81,8 +81,9 @@ test.describe("Penerima Favorit", () => {
     await expect(page).toHaveURL(/\/akun\/transfer\?payee=pye_kimi_01/);
     await expect(page.getByTestId("transfer-step-amount")).toHaveAttribute("aria-current", "step");
     await expect(page.getByTestId("transfer-recipient-name")).toHaveText("Oyen Jingga");
-    // Penerima FishBank belum bisa ditransfer di Tahap 2.
+    // Penerima FishBank juga bisa langsung ditransfer.
     await page.goBack();
-    await expect(page.getByTestId("payee-item").nth(2).getByTestId("payee-transfer")).toHaveCount(0);
+    await page.getByTestId("payee-item").nth(2).getByTestId("payee-transfer").click();
+    await expect(page.getByTestId("transfer-recipient-bank")).toHaveText("FishBank");
   });
 });

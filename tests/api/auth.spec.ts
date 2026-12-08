@@ -49,11 +49,12 @@ test.describe("POST /api/v1/auth/login", () => {
     expect(body.error.message).toBe("Akun terkunci.");
   });
 
-  test("mochi ditandai butuh OTP dan belum mendapat token", async ({ api }) => {
+  test("mochi butuh OTP: belum mendapat token, mendapat otpToken", async ({ api }) => {
     const response = await api.post("/api/v1/auth/login", { data: { username: "mochi", password: PASSWORD } });
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body.otpRequired).toBe(true);
+    expect(body).toMatchObject({ otpRequired: true, expiresIn: 60, otpToken: expect.stringMatching(/^otp_/) });
+    expect(body.message).toContain("123456");
     expect(body.token).toBeUndefined();
   });
 

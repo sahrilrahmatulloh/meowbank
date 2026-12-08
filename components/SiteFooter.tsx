@@ -10,6 +10,15 @@ export default function SiteFooter() {
         </a>
         .
       </p>
+      <p className="mt-2">
+        <a href="/latihan" data-testid="footer-scenarios" className="font-semibold text-foreground underline">
+          Skenario latihan
+        </a>{" "}
+        ·{" "}
+        <a href="/api/docs" data-testid="footer-api-docs" className="font-semibold text-foreground underline">
+          Dokumentasi API
+        </a>
+      </p>
     </footer>
   );
 }

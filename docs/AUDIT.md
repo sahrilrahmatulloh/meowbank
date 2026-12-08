@@ -3,7 +3,7 @@
 Backlog perbaikan setelah Tahap 2 (PR #2). Fokus: CRUD Penerima Favorit, transfer, dan mutasi.
 Setiap temuan punya id `AUD-xx` agar bisa dirujuk di commit dan PR. Centang bila sudah diperbaiki.
 
-**Status (8 Des 2026):** AUD-01 sampai AUD-11 dan AUD-13 selesai di branch `fix/audit-p0-p1`. Sisa: AUD-12, AUD-14 sampai AUD-17 (bersama Tahap 3).
+**Status (8 Des 2026):** semua temuan selesai. AUD-01 sampai AUD-11 dan AUD-13 di `fix/audit-p0-p1` (PR #3); AUD-12, AUD-14 sampai AUD-17 di `feat/tahap-3` bersama Tahap 3.
 
 **Prioritas**
 - **P0** — data bisa hilang atau salah. Perbaiki sebelum dipakai untuk latihan publik.
@@ -141,7 +141,7 @@ Server menolak dengan benar (`422 PAYEE_LIMIT_REACHED`), tetapi pengguna baru ta
 ## P2 — UX, aksesibilitas, kelengkapan
 
 ### AUD-12 — Fokus keyboard di Penerima Favorit
-- [ ] Diperbaiki
+- [x] Diperbaiki di branch `feat/tahap-3`
 
 - Setelah penerima dihapus lewat dialog, fokus kembali ke tombol "Hapus" yang sudah tidak ada, sehingga fokus jatuh ke awal halaman. Pindahkan fokus ke pesan status atau judul daftar.
 - Saat menekan "Ubah", input nama panggilan tidak langsung mendapat fokus, dan Escape tidak membatalkan.
@@ -160,24 +160,24 @@ Server menolak dengan benar (`422 PAYEE_LIMIT_REACHED`), tetapi pengguna baru ta
 - **Batas harian** dihitung dari nominal saja (tanpa biaya), per hari kalender WIB. Tulis di PRD FR-05.
 
 ### AUD-14 — Kelengkapan mutasi
-- [ ] Diputuskan
+- [x] Diputuskan di branch `feat/tahap-3`: `GET /transactions/{id}` ditambahkan, kata kunci juga mencocokkan nomor referensi, urutan baris dengan waktu dan referensi sama didokumentasikan di README.
 
 - Belum ada `GET /transactions/{id}` untuk detail satu transaksi (berguna untuk latihan API "list lalu detail").
 - Pencarian hanya di keterangan; nomor referensi tidak bisa dicari. PRD hanya meminta keterangan, jadi ini opsional.
 - Urutan dua transaksi dengan waktu sama (mis. transfer FishBank dan biayanya di seed) bergantung pada nomor referensi. Sebaiknya didokumentasikan.
 
 ### AUD-15 — Mutasi di layar kecil
-- [ ] Diperbaiki
+- [x] Diperbaiki di branch `feat/tahap-3`: di bawah 640px setiap baris tampil sebagai kartu (CSS saja, DOM dan `data-testid` sama).
 
 Tabel mutasi (lebar minimum 40rem) harus digeser horizontal di layar 360px. Sudah lulus axe dan tidak membuat halaman melebar, tetapi kurang nyaman. Usulan: tampilan kartu per transaksi di bawah breakpoint `sm`, dengan `data-testid` yang sama agar test tetap berlaku.
 
 ### AUD-16 — Prefetch halaman dan AUD-01 (perlu diverifikasi)
-- [ ] Diverifikasi
+- [x] Diverifikasi di branch `feat/tahap-3`: sejak AUD-01, membuka atau mem-prefetch halaman hanya membaca data sandbox dan menulis metadata sesi, sehingga tidak bisa menimpa perubahan.
 
 Halaman akun dirender di server dengan `requirePageSession()`, yang ikut menulis ulang sandbox (AUD-01). Bila Next.js mem-prefetch halaman akun (mis. tautan di sidebar) bersamaan dengan aksi seperti transfer, prefetch itu bisa menimpa perubahan. Periksa perilaku prefetch Next 16 untuk halaman dinamis. Bila terjadi, masalah ini ikut selesai dengan AUD-01.
 
 ### AUD-17 — Celah test
-- [ ] Ditambah
+- [x] Ditambah di branch `feat/tahap-3`: `tests/e2e/tahap3.spec.ts` (keyboard dialog, menu, panel notifikasi, jaringan lambat) dan `tests/e2e/audit-fixes.spec.ts` (error server di UI transfer).
 
 - Jalur error server di UI transfer: batas harian dan rekening tidak terdaftar yang baru ketahuan saat kirim (selain BUG-03).
 - Navigasi keyboard: dialog hapus penerima (Tab tertahan di dalam dialog, Escape menutup), menu avatar, dan panel notifikasi.

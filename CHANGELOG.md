@@ -2,6 +2,29 @@
 
 Mencatat perubahan yang bisa mematahkan test pengguna: data awal (seed), `data-testid`, dan API (PRD Bagian 4 dan 5.1).
 
+## Tahap 4 (API publik) dan Tahap 6 (Integrasi)
+- **OpenAPI 3.1** di `/api/openapi.json` dan **Swagger UI** di `/api/docs` (bisa "Try it out" langsung).
+- Halaman **Skenario Latihan** `/latihan` dengan id tetap `SKN-01` sampai `SKN-12` dan anchor `#skn-01` dst. Id ini dirujuk dari belajarautomation: tidak akan diubah atau dipakai ulang.
+- Kartu "Materi terkait di belajarautomation" di beranda, Masuk, Dokumentasi API, Transfer, Mutasi, Penerima Favorit, dan Mode Latihan.
+- `data-testid` di `/api/docs` berubah: `api-docs-placeholder` dan `api-docs-endpoints` dihapus, diganti `api-docs-intro`, `api-docs-openapi-link`, `api-docs-scenarios-link`, dan `swagger-ui`.
+- Baru: `nav-scenarios`, `home-scenarios`, `footer-scenarios`, `footer-api-docs`, `related-learning`, `related-learning-link` (atribut `data-learning-id`), `scenarios-title`, `scenarios-toc-link`, `scenario-card` (atribut `data-scenario-id`), `scenario-level`.
+
+## API v1 — Tahap 3 (Lengkap)
+- **OTP (FR-03):** `POST /auth/login` untuk `mochi` menjawab `{ otpRequired, otpToken, expiresIn, expiresAt, message }`; lanjutkan dengan `POST /auth/otp` `{ otpToken, code }`. Kirim ulang: `POST /auth/otp/resend` `{ otpToken }`.
+- **Transfer di atas Rp1.000.000:** jawaban pertama `202` dengan `otpToken` (belum ada yang berubah); kirim ulang data yang sama + `otpToken` + `otpCode`. Tepat Rp1.000.000 tidak butuh OTP.
+- Kode error OTP: `OTP_INVALID` (sisa percobaan di pesan), `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OTP_MISMATCH`, `OTP_NOT_FOUND` (404). Untuk login: 401 (3 kali salah: 403). Untuk transfer: 422.
+- **FishBank:** `POST /transfers` menerima `bankCode` (`MEOW` bawaan, atau `FISH`), biaya Rp2.500, dua baris mutasi.
+- Baru: `GET /transfers/{id}/receipt` (PDF), `GET /transactions/export` (CSV sesuai filter), `GET /transactions/{id}`.
+- `GET /transactions`: `q` juga mencocokkan nomor referensi.
+- **Perubahan yang bisa mematahkan test:** transfer di atas Rp1.000.000 yang dulu langsung `201` kini `202` dan butuh OTP.
+
+## UI — Tahap 3
+- Login `mochi`: form OTP (`otp-form`, `otp-demo-code`, `otp-code`, `otp-countdown`, `otp-resend`, `otp-submit`, `otp-error`, `otp-notice`, `otp-cancel`). `login-otp-notice` dihapus.
+- Transfer: pilih bank FishBank (`transfer-bank`), `transfer-recipient-bank`, `transfer-otp-note`, lalu form OTP yang sama. Penerima FishBank kini bisa dipilih.
+- Bukti transfer: `receipt-download` kini mengunduh PDF.
+- Mutasi: `mutasi-download-csv`; di layar kecil baris tampil sebagai kartu.
+- Penerima Favorit: fokus keyboard diperbaiki (AUD-12).
+
 ## API v1 — Perbaikan audit (docs/AUDIT.md)
 - **Permintaan bersamaan (AUD-01, AUD-02):** perubahan pada satu sandbox kini diproses bergiliran. Transfer paralel tercatat semua, saldo tidak bisa dilewati, dan `Idempotency-Key` sama yang dikirim paralel hanya membuat satu transfer (satu `201`, sisanya `200`).
 - Bila sandbox terlalu lama sibuk: `503 SANDBOX_BUSY` dengan `Retry-After: 1`.

@@ -48,10 +48,13 @@ test.describe("Masuk", () => {
     await expect(page.getByTestId("login-error")).toHaveText("Akun terkunci.");
   });
 
-  test("mochi ditandai butuh OTP", async ({ page }) => {
+  test("mochi masuk dengan OTP demo", async ({ page }) => {
     await uiLogin(page, "mochi");
-    await expect(page.getByTestId("login-otp-notice")).toContainText("OTP");
+    await expect(page.getByTestId("otp-demo-code")).toHaveText("123456");
     await expect(page).toHaveURL(/\/masuk/);
+    await page.getByTestId("otp-code").fill("123456");
+    await page.getByTestId("otp-submit").click();
+    await expect(page.getByTestId("header-user-name")).toHaveText("Mochi Putih");
   });
 
   test("mendung lambat sekitar 3 detik lalu berhasil", async ({ page }) => {

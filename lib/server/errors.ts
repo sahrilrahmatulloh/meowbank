@@ -15,6 +15,7 @@ export type ErrorCode =
   | "METHOD_NOT_ALLOWED"
   | "ACCOUNT_NOT_FOUND"
   | "TRANSFER_NOT_FOUND"
+  | "TRANSACTION_NOT_FOUND"
   | "SAME_ACCOUNT"
   | "AMOUNT_TOO_SMALL"
   | "AMOUNT_TOO_LARGE"
@@ -30,6 +31,11 @@ export type ErrorCode =
   | "SERVICE_UNAVAILABLE"
   | "SANDBOX_BUSY"
   | "RATE_LIMITED"
+  | "OTP_INVALID"
+  | "OTP_EXPIRED"
+  | "OTP_ATTEMPTS_EXCEEDED"
+  | "OTP_NOT_FOUND"
+  | "OTP_MISMATCH"
   | "INTERNAL_ERROR";
 
 export type FieldErrors = Record<string, string>;
@@ -74,6 +80,7 @@ export const errors = {
   accountNotFound: (status: 404 | 422) =>
     new ApiError(status, "ACCOUNT_NOT_FOUND", TRANSFER_MESSAGES.accountNotFound, status === 422 ? { accountNumber: TRANSFER_MESSAGES.accountNotFound } : undefined),
   transferNotFound: () => new ApiError(404, "TRANSFER_NOT_FOUND", "Transfer tidak ditemukan."),
+  transactionNotFound: () => new ApiError(404, "TRANSACTION_NOT_FOUND", "Transaksi tidak ditemukan."),
   /** Aturan bisnis (422) yang berkaitan dengan satu field. */
   rule: (code: ErrorCode, message: string, field: string) => new ApiError(422, code, message, { [field]: message }),
   idempotencyKeyRequired: () =>

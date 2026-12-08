@@ -13,6 +13,7 @@ import {
 import { findDemoAccount } from "@/lib/demo-accounts";
 import { errors, type FieldErrors } from "./errors";
 import { createSeed, DEFAULT_PRACTICE_SETTINGS, SEED_VERSION, type SandboxData } from "./seed";
+import { createOtpChallenge, validateOtpCode, verifyOtp, type OtpIssued } from "./otp";
 import { getStore } from "./store";
 
 /**
@@ -74,9 +75,7 @@ export function validateLogin(body: unknown): { username: string; password: stri
   return { username: username.toLowerCase(), password };
 }
 
-export type LoginResult =
-  | { kind: "session"; token: string; session: Session }
-  | { kind: "otp-required"; username: string };
+export type LoginResult = { kind: "session"; token: string; session: Session } | ({ kind: "otp-required" } & OtpIssued);
 
 export async function login(body: unknown, clientId: string): Promise<LoginResult> {
   const { username, password } = validateLogin(body);
@@ -113,9 +112,26 @@ export async function login(body: unknown, clientId: string): Promise<LoginResul
     await store.set(cKey, client, SANDBOX_TTL_SECONDS);
   }
 
-  // OTP dikerjakan di Tahap 3 (FR-03); untuk sekarang login mochi berhenti di sini.
-  if (account.behavior === "otp") return { kind: "otp-required", username };
+  // Akun mochi: password benar baru langkah pertama; sesi dibuat setelah OTP benar (FR-03).
+  if (account.behavior === "otp") return { kind: "otp-required", ...(await createOtpChallenge({ purpose: "login", username, clientId })) };
 
+  return createSession(username, clientId);
+}
+
+/** Langkah kedua login akun OTP: `POST /auth/otp` dengan `{ otpToken, code }`. */
+export async function completeOtpLogin(body: unknown): Promise<LoginResult> {
+  const input = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const otpToken = typeof input.otpToken === "string" ? input.otpToken.trim() : "";
+  if (!otpToken) throw errors.validation({ otpToken: "otpToken wajib diisi." });
+  const code = validateOtpCode(input.code, "code");
+  const challenge = await verifyOtp(otpToken, code, "login");
+  await applyAccountDelay(challenge.username);
+  return createSession(challenge.username, challenge.clientId ?? "unknown");
+}
+
+async function createSession(username: string, clientId: string): Promise<LoginResult> {
+  const store = getStore();
+  const now = Date.now();
   const token = randomBytes(32).toString("base64url");
   const meta: SessionMeta = { sandboxId: `sbx_${randomUUID()}`, username, clientId, createdAt: now, lastActivityAt: now };
   const sandbox: SandboxRecord = { seedVersion: SEED_VERSION, data: createSeed(username) };

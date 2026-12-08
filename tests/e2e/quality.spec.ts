@@ -14,11 +14,27 @@ for (const colorScheme of ["light", "dark"] as const) {
     test.use({ colorScheme });
 
     test("halaman publik", async ({ page }) => {
-      for (const path of ["/", "/masuk", "/api/docs"]) {
+      for (const path of ["/", "/masuk", "/latihan", "/api/docs"]) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveClass(colorScheme);
+        // Swagger UI dimuat di browser: tunggu sampai tampil agar ikut diperiksa.
+        if (path === "/api/docs") await expect(page.getByTestId("swagger-ui").locator(".opblock").first()).toBeVisible();
         await expectNoSeriousA11yViolations(page);
       }
+    });
+
+    test("Swagger UI saat operasi dibuka dan dicoba", async ({ page }) => {
+      await page.goto("/api/docs");
+      const login = page.locator("#operations-Auth-post_auth_login");
+      await login.locator(".opblock-summary").click();
+      await login.getByRole("button", { name: "Try it out" }).click();
+      await login.locator("textarea.body-param__text").fill(JSON.stringify({ username: "kimi", password: "meow123" }));
+      await login.getByRole("button", { name: "Execute" }).click();
+      await expect(login.locator(".live-responses-table tbody .response-col_status").first()).toHaveText("200");
+      await page.locator("#operations-Mutasi-get_transactions .opblock-summary").click();
+      await page.locator(".btn.authorize").first().click();
+      await expect(page.locator(".modal-ux")).toBeVisible();
+      await expectNoSeriousA11yViolations(page);
     });
 
     test("halaman Masuk dengan pesan error", async ({ page }) => {
@@ -53,6 +69,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByTestId("practice-bugMode").check();
       await page.getByTestId("practice-save").click();
       await expect(page.getByTestId("header-practice-mode")).toBeVisible();
+      // Tunggu <title> selesai diperbarui setelah router.refresh().
+      await expect(page).toHaveTitle(/^Mode Latihan \|/);
       await expectNoSeriousA11yViolations(page);
       await page.getByTestId("header-notifications").click();
       await expect(page.getByTestId("notifications-panel")).toBeVisible();
@@ -97,7 +115,7 @@ test.describe("Responsif mulai 360px", () => {
 
   test("tidak ada scroll horizontal", async ({ page }) => {
     const hasOverflow = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-    for (const path of ["/", "/masuk", "/api/docs"]) {
+    for (const path of ["/", "/masuk", "/latihan", "/api/docs"]) {
       await page.goto(path);
       expect(await hasOverflow(), path).toBe(false);
     }

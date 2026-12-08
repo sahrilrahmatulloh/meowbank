@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import RelatedLearning from "@/components/RelatedLearning";
+
 import { requirePageSession } from "@/lib/server/page-session";
 import { MAX_PAYEES, NICKNAME_MAX_LENGTH } from "@/lib/server/payees";
 import PayeeManager from "./PayeeManager";
@@ -19,6 +21,7 @@ export default async function PayeesPage() {
         maxPayees={MAX_PAYEES}
         nicknameMax={NICKNAME_MAX_LENGTH}
       />
+      <RelatedLearning context="payees" />
     </div>
   );
 }

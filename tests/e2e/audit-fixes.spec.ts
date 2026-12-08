@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-
-import { expect, test, uiLogin } from "../support/fixtures";
+import { expect, test, transferWithOtp, uiLogin } from "../support/fixtures";
 
 const wibDaysAgo = (n: number) => new Date(Date.now() + 7 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -34,10 +32,7 @@ test("AUD-10: error server saat kirim membawa kembali ke field nominal", async (
 
   // Batas harian habis dari "tab lain" setelah halaman dimuat: hanya server yang tahu.
   for (let i = 0; i < 2; i++) {
-    const response = await page.request.post("/api/v1/transfers", {
-      headers: { "Idempotency-Key": randomUUID() },
-      data: { accountNumber: "7701000003", amount: 25_000_000 },
-    });
+    const response = await transferWithOtp(page.request, { accountNumber: "7701000003", amount: 25_000_000 });
     expect(response.status()).toBe(201);
   }
   await page.getByTestId("transfer-submit").click();

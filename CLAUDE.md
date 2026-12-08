@@ -22,6 +22,8 @@
 - Sandbox: satu login = satu sesi = satu kunci di penyimpanan (`lib/server/auth.ts`), TTL 24 jam sejak aktivitas terakhir.
 - Seed ada di `lib/server/seed.ts`. Setiap perubahan isi seed WAJIB menaikkan `SEED_VERSION` dan dicatat di `CHANGELOG.md`.
 - Perubahan yang merusak `data-testid` atau API dicatat di `CHANGELOG.md`; perubahan API yang merusak memakai versi baru (`/api/v2`).
+- Setiap perubahan API wajib memperbarui `lib/openapi.ts` (Swagger UI di `/api/docs`). `tests/api/openapi.spec.ts` gagal bila ada route atau method yang tidak terdokumentasi, atau respons tidak cocok dengan schema.
+- Id skenario di `lib/scenarios.ts` (`SKN-xx`) dirujuk dari belajarautomation: jangan diubah atau dipakai ulang. Tautan ke belajarautomation hanya lewat `lib/learning-links.ts`; periksa dengan `npm run check:links`.
 
 ## Env dan rahasia
 - `.env.local` berisi token Upstash: jangan pernah membaca isinya ke output, menyalinnya, atau meng-commit-nya.

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import RelatedLearning from "@/components/RelatedLearning";
+
 import { BELAJARAUTOMATION_URL } from "@/lib/config";
 import { requirePageSession } from "@/lib/server/page-session";
 import { BUG_IDS } from "@/lib/server/practice";
@@ -19,6 +21,7 @@ export default async function PracticeModePage() {
         halaman agar perilaku aneh tidak dikira bug sungguhan. Reset data sandbox mematikan semua mode.
       </p>
       <PracticeSettingsForm initial={session.data.settings} bugCount={BUG_IDS.length} answerKeyUrl={BELAJARAUTOMATION_URL} />
+      <RelatedLearning context="practice" />
     </div>
   );
 }

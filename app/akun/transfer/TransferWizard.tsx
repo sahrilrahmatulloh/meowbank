@@ -3,22 +3,26 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { apiFetch, isSessionError } from "@/lib/api-client";
+import OtpForm, { type OtpOutcome } from "@/components/OtpForm";
+import { apiFetch, isSessionError, type ApiErrorBody } from "@/lib/api-client";
 import { formatRupiah } from "@/lib/format";
 import {
   ACCOUNT_NUMBER_PATTERN,
+  BANK_NAMES,
   checkAmountRules,
-  FEE_MEOWBANK,
   formatRupiahInput,
   NOTE_MAX_LENGTH,
+  OTP_THRESHOLD,
   parseRupiahInput,
   TRANSFER_MESSAGES,
+  transferFee,
+  type BankCode,
 } from "@/lib/transfer-rules";
 
 interface PayeeOption {
   id: string;
   nickname: string;
-  bankCode: "MEOW" | "FISH";
+  bankCode: BankCode;
   accountNumber: string;
   ownerName: string;
 }
@@ -26,12 +30,11 @@ interface PayeeOption {
 interface Recipient {
   accountNumber: string;
   name: string;
-  bankCode: "MEOW";
+  bankCode: BankCode;
 }
 
 type Step = "recipient" | "amount" | "confirm";
 
-const BANK_NAMES = { MEOW: "MeowBank", FISH: "FishBank" } as const;
 const STEP_LABELS: Record<Step, string> = { recipient: "Pilih penerima", amount: "Isi nominal", confirm: "Konfirmasi" };
 const STEPS: Step[] = ["recipient", "amount", "confirm"];
 
@@ -66,7 +69,8 @@ export default function TransferWizard({
   const [step, setStep] = useState<Step>(initialRecipient ? "amount" : "recipient");
   const [recipient, setRecipient] = useState<Recipient | null>(initialRecipient);
 
-  // Langkah 1-2: penerima baru lewat cek rekening.
+  // Langkah 1-2: penerima baru lewat pilih bank dan cek rekening.
+  const [bank, setBank] = useState<BankCode>("MEOW");
   const [accountNumber, setAccountNumber] = useState("");
   const [checked, setChecked] = useState<Recipient | null>(null);
   const [accountError, setAccountError] = useState<string>();
@@ -78,13 +82,15 @@ export default function TransferWizard({
   const [amountError, setAmountError] = useState<string>();
   const [noteError, setNoteError] = useState<string>();
 
-  // Langkah 4: konfirmasi dan kirim.
+  // Langkah 4-5: konfirmasi, OTP bila di atas Rp1.000.000, lalu kirim.
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
+  const [otp, setOtp] = useState<{ otpToken: string; expiresIn: number } | null>(null);
   const idempotencyKey = useRef<string>("");
 
   const amount = parseRupiahInput(amountText);
-  const fee = FEE_MEOWBANK;
+  const fee = transferFee(recipient?.bankCode ?? "MEOW");
+  const needsOtp = amount > OTP_THRESHOLD;
 
   function choose(next: Recipient) {
     setRecipient(next);
@@ -97,10 +103,10 @@ export default function TransferWizard({
     const value = accountNumber.trim();
     if (!value) return setAccountError(TRANSFER_MESSAGES.accountRequired);
     if (!ACCOUNT_NUMBER_PATTERN.test(value)) return setAccountError(TRANSFER_MESSAGES.accountFormat);
-    if (value === ownAccountNumber) return setAccountError(TRANSFER_MESSAGES.sameAccount);
+    if (bank === "MEOW" && value === ownAccountNumber) return setAccountError(TRANSFER_MESSAGES.sameAccount);
     setAccountError(undefined);
     setChecking(true);
-    const result = await apiFetch<Recipient>(`/accounts/${value}`);
+    const result = await apiFetch<Recipient>(`/accounts/${value}?bankCode=${bank}`);
     setChecking(false);
     if (result.ok) return setChecked(result.data);
     if (isSessionError(result.error)) return router.replace("/masuk?sesi=berakhir");
@@ -114,7 +120,7 @@ export default function TransferWizard({
     else if (Number.isNaN(amount)) nextAmountError = TRANSFER_MESSAGES.amountInteger;
     else if (amount <= 0) nextAmountError = TRANSFER_MESSAGES.amountPositive;
     else {
-      // Urutan sama dengan server: minimal/maksimal, batas harian, lalu saldo.
+      // Urutan sama dengan server: minimal/maksimal, batas harian, lalu saldo (nominal + biaya).
       const rule = checkAmountRules(amount, fee, balance);
       if (rule && rule.code !== "INSUFFICIENT_BALANCE") nextAmountError = rule.message;
       else if (amount > dailyRemaining) nextAmountError = TRANSFER_MESSAGES.dailyLimit;
@@ -124,30 +130,25 @@ export default function TransferWizard({
     setAmountError(nextAmountError);
     setNoteError(nextNoteError);
     if (nextAmountError || nextNoteError) return;
-    // Kunci baru untuk setiap konfirmasi; klik ganda memakai kunci yang sama.
+    // Kunci baru untuk setiap konfirmasi; klik ganda dan langkah OTP memakai kunci yang sama.
     idempotencyKey.current = crypto.randomUUID();
     setSubmitError(undefined);
+    setOtp(null);
     setStep("confirm");
   }
 
-  async function submit() {
-    if (submitting || !recipient) return;
-    setSubmitting(true);
-    setSubmitError(undefined);
-    const result = await apiFetch<{ id: string }>("/transfers", {
+  function sendTransfer(extra: Record<string, string> = {}) {
+    return apiFetch<{ id?: string; otpRequired?: boolean; otpToken?: string; expiresIn?: number }>("/transfers", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey.current },
-      body: { accountNumber: recipient.accountNumber, amount, note: note.trim() || null },
+      body: { bankCode: recipient!.bankCode, accountNumber: recipient!.accountNumber, amount, note: note.trim() || null, ...extra },
     });
+  }
 
-    if (result.ok) {
-      router.push(`/akun/transfer/${result.data.id}`);
-      return;
-    }
-    if (isSessionError(result.error)) return router.replace("/masuk?sesi=berakhir");
-    setSubmitting(false);
-    // Error per field dari server: kembali ke langkah yang berisi field itu (AUD-10).
-    const fields = result.error.fields ?? {};
+  /** Error dari server: kembali ke langkah yang berisi field itu (AUD-10), atau tampilkan di konfirmasi. */
+  function showError(error: ApiErrorBody) {
+    if (isSessionError(error)) return router.replace("/masuk?sesi=berakhir");
+    const fields = error.fields ?? {};
     if (fields.accountNumber) {
       setAccountError(fields.accountNumber);
       setStep("recipient");
@@ -156,8 +157,51 @@ export default function TransferWizard({
       setNoteError(fields.note);
       setStep("amount");
     } else {
-      setSubmitError(result.error.message);
+      setSubmitError(error.message);
     }
+  }
+
+  async function submit() {
+    if (submitting || !recipient) return;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    const result = await sendTransfer();
+    if (result.ok && result.data.otpRequired && result.data.otpToken) {
+      // Di atas Rp1.000.000: belum ada yang berubah sampai OTP benar (FR-03).
+      setOtp({ otpToken: result.data.otpToken, expiresIn: result.data.expiresIn ?? 60 });
+      setSubmitting(false);
+      return;
+    }
+    if (result.ok && result.data.id) {
+      router.push(`/akun/transfer/${result.data.id}`);
+      return;
+    }
+    setSubmitting(false);
+    if (!result.ok) showError(result.error);
+  }
+
+  async function verifyOtp(code: string): Promise<OtpOutcome> {
+    if (!otp) return { kind: "cancelled", message: "" };
+    const result = await sendTransfer({ otpToken: otp.otpToken, otpCode: code });
+    if (result.ok && result.data.id) {
+      router.push(`/akun/transfer/${result.data.id}`);
+      return { kind: "ok" };
+    }
+    if (!result.ok && (result.error.code === "OTP_INVALID" || result.error.code === "OTP_EXPIRED")) {
+      return { kind: "retry", message: result.error.message };
+    }
+    // 3 kali salah, sesi OTP habis, atau aturan lain gagal: proses dibatalkan, kembali ke konfirmasi.
+    setOtp(null);
+    const message = result.ok ? "Transfer dibatalkan. Silakan ulangi." : result.error.message;
+    if (result.ok) setSubmitError(message);
+    else showError(result.error);
+    return { kind: "cancelled", message };
+  }
+
+  async function resendOtp() {
+    if (!otp) return { error: "Sesi OTP tidak ditemukan." };
+    const result = await apiFetch<{ expiresIn: number }>("/auth/otp/resend", { method: "POST", body: { otpToken: otp.otpToken } });
+    return result.ok ? { expiresIn: result.data.expiresIn } : { error: result.error.message };
   }
 
   return (
@@ -187,28 +231,24 @@ export default function TransferWizard({
               <p data-testid="transfer-payees-empty" className="text-muted-foreground">Belum ada penerima favorit.</p>
             ) : (
               <ul className="space-y-2">
-                {payees.map((p) => {
-                  const supported = p.bankCode === "MEOW";
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        data-testid={`transfer-payee-${p.id}`}
-                        disabled={!supported}
-                        onClick={() => choose({ accountNumber: p.accountNumber, name: p.ownerName, bankCode: "MEOW" })}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted disabled:cursor-not-allowed disabled:opacity-70"
-                      >
-                        <span>
-                          <span className="block font-semibold">{p.nickname}</span>
-                          <span className="block text-sm text-muted-foreground">
-                            {p.ownerName} · {BANK_NAMES[p.bankCode]} · {p.accountNumber}
-                          </span>
+                {payees.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      data-testid={`transfer-payee-${p.id}`}
+                      onClick={() => choose({ accountNumber: p.accountNumber, name: p.ownerName, bankCode: p.bankCode })}
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted"
+                    >
+                      <span>
+                        <span className="block font-semibold">{p.nickname}</span>
+                        <span className="block text-sm text-muted-foreground">
+                          {p.ownerName} · {BANK_NAMES[p.bankCode]} · {p.accountNumber}
                         </span>
-                        {!supported && <span className="text-sm">Segera hadir</span>}
-                      </button>
-                    </li>
-                  );
-                })}
+                      </span>
+                      {p.bankCode === "FISH" && <span className="text-sm text-muted-foreground">Biaya {formatRupiah(transferFee("FISH"))}</span>}
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
           </section>
@@ -218,12 +258,23 @@ export default function TransferWizard({
             <form noValidate onSubmit={checkAccount} className="space-y-3">
               <div className="space-y-1">
                 <label htmlFor="transfer-bank" className="block font-semibold">Bank tujuan</label>
-                <select id="transfer-bank" data-testid="transfer-bank" defaultValue="MEOW" className={input}>
+                <select
+                  id="transfer-bank"
+                  data-testid="transfer-bank"
+                  value={bank}
+                  onChange={(e) => {
+                    setBank(e.target.value as BankCode);
+                    setChecked(null);
+                  }}
+                  aria-describedby="transfer-bank-hint"
+                  className={input}
+                >
                   <option value="MEOW">MeowBank</option>
-                  <option value="FISH" disabled>
-                    FishBank (segera hadir)
-                  </option>
+                  <option value="FISH">FishBank</option>
                 </select>
+                <p id="transfer-bank-hint" className="text-sm text-muted-foreground">
+                  Sesama MeowBank gratis, ke FishBank biaya {formatRupiah(transferFee("FISH"))}.
+                </p>
               </div>
               <div className="space-y-1">
                 <label htmlFor="transfer-account" className="block font-semibold">Nomor rekening</label>
@@ -266,7 +317,8 @@ export default function TransferWizard({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
           <p>
             Ke <span data-testid="transfer-recipient-name" className="font-semibold">{recipient.name}</span> ·{" "}
-            <span data-testid="transfer-recipient-account" className="font-mono">{recipient.accountNumber}</span> · MeowBank
+            <span data-testid="transfer-recipient-account" className="font-mono">{recipient.accountNumber}</span> ·{" "}
+            <span data-testid="transfer-recipient-bank">{BANK_NAMES[recipient.bankCode]}</span>
           </p>
           {step === "amount" && (
             <button type="button" data-testid="transfer-change-recipient" onClick={() => setStep("recipient")} className={secondaryBtn}>
@@ -324,7 +376,7 @@ export default function TransferWizard({
           <h2 id="confirm-title" className="text-lg font-bold">Konfirmasi transfer</h2>
           <dl data-testid="transfer-confirm" className="divide-y divide-border">
             {[
-              ["Bank tujuan", "MeowBank", "transfer-confirm-bank"],
+              ["Bank tujuan", BANK_NAMES[recipient.bankCode], "transfer-confirm-bank"],
               ["Nomor rekening", recipient.accountNumber, "transfer-confirm-account"],
               ["Nama penerima", recipient.name, "transfer-confirm-name"],
               ["Nominal", formatRupiah(amount), "transfer-confirm-amount"],
@@ -340,19 +392,35 @@ export default function TransferWizard({
               </div>
             ))}
           </dl>
+          {needsOtp && !otp && (
+            <p data-testid="transfer-otp-note" className="rounded-lg bg-muted p-3 text-sm">
+              Transfer di atas {formatRupiah(OTP_THRESHOLD)} memerlukan kode OTP setelah tombol kirim ditekan.
+            </p>
+          )}
           {submitError && (
             <p role="alert" data-testid="transfer-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
               {submitError}
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
-            <button type="button" data-testid="transfer-edit" onClick={() => setStep("amount")} disabled={submitting} className={secondaryBtn}>
-              Ubah
-            </button>
-            <button type="button" data-testid="transfer-submit" onClick={submit} disabled={submitting} aria-busy={submitting} className={primaryBtn}>
-              {submitting ? "Mengirim…" : "Kirim transfer"}
-            </button>
-          </div>
+          {otp ? (
+            <OtpForm
+              title="Verifikasi OTP transfer"
+              description={`Masukkan kode OTP untuk mengirim ${formatRupiah(amount)} ke ${recipient.name}.`}
+              expiresIn={otp.expiresIn}
+              onVerify={verifyOtp}
+              onResend={resendOtp}
+              onCancel={() => setOtp(null)}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <button type="button" data-testid="transfer-edit" onClick={() => setStep("amount")} disabled={submitting} className={secondaryBtn}>
+                Ubah
+              </button>
+              <button type="button" data-testid="transfer-submit" onClick={submit} disabled={submitting} aria-busy={submitting} className={primaryBtn}>
+                {submitting ? "Mengirim…" : "Kirim transfer"}
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>

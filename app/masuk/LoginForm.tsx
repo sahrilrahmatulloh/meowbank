@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import OtpForm, { type OtpOutcome } from "@/components/OtpForm";
 import { apiFetch } from "@/lib/api-client";
 
 type Fields = { username?: string; password?: string };
@@ -16,7 +17,8 @@ export default function LoginForm({ next }: { next: string }) {
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Fields>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [otpNotice, setOtpNotice] = useState<string | null>(null);
+  // Akun OTP (mochi): langkah kedua setelah password benar (FR-03).
+  const [otp, setOtp] = useState<{ otpToken: string; expiresIn: number } | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,16 +27,15 @@ export default function LoginForm({ next }: { next: string }) {
     setPending(true);
     setFieldErrors({});
     setFormError(null);
-    setOtpNotice(null);
 
     // Validasi dilakukan server, jadi pesan di UI selalu sama dengan API.
-    const result = await apiFetch<{ token?: string; otpRequired?: boolean; message?: string }>("/auth/login", {
+    const result = await apiFetch<{ token?: string; otpRequired?: boolean; otpToken?: string; expiresIn?: number }>("/auth/login", {
       method: "POST",
       body: { username: form.get("username"), password: form.get("password") },
     });
 
-    if (result.ok && result.data.otpRequired) {
-      setOtpNotice(result.data.message ?? "Akun ini butuh verifikasi OTP.");
+    if (result.ok && result.data.otpRequired && result.data.otpToken) {
+      setOtp({ otpToken: result.data.otpToken, expiresIn: result.data.expiresIn ?? 60 });
       setPending(false);
       return;
     }
@@ -51,16 +52,45 @@ export default function LoginForm({ next }: { next: string }) {
     setPending(false);
   }
 
+  async function verifyOtp(code: string): Promise<OtpOutcome> {
+    if (!otp) return { kind: "cancelled", message: "" };
+    const result = await apiFetch("/auth/otp", { method: "POST", body: { otpToken: otp.otpToken, code } });
+    if (result.ok) {
+      router.replace(next);
+      router.refresh();
+      return { kind: "ok" };
+    }
+    if (result.error.code === "OTP_INVALID" || result.error.code === "OTP_EXPIRED") return { kind: "retry", message: result.error.message };
+    // 3 kali salah atau sesi OTP habis: kembali ke form masuk dengan pesan.
+    setOtp(null);
+    setFormError(result.error.message);
+    return { kind: "cancelled", message: result.error.message };
+  }
+
+  async function resendOtp() {
+    if (!otp) return { error: "Sesi OTP tidak ditemukan." };
+    const result = await apiFetch<{ expiresIn: number }>("/auth/otp/resend", { method: "POST", body: { otpToken: otp.otpToken } });
+    return result.ok ? { expiresIn: result.data.expiresIn } : { error: result.error.message };
+  }
+
+  if (otp) {
+    return (
+      <OtpForm
+        title="Verifikasi OTP"
+        description="Akun ini butuh kode OTP setiap masuk."
+        expiresIn={otp.expiresIn}
+        onVerify={verifyOtp}
+        onResend={resendOtp}
+        onCancel={() => setOtp(null)}
+      />
+    );
+  }
+
   return (
     <form noValidate onSubmit={onSubmit} data-testid="login-form" className="space-y-4 rounded-2xl border border-border bg-card p-6">
       {formError && (
         <p role="alert" data-testid="login-error" className="rounded-lg bg-danger-soft p-3 font-medium text-danger">
           {formError}
-        </p>
-      )}
-      {otpNotice && (
-        <p role="status" data-testid="login-otp-notice" className="rounded-lg bg-muted p-3 font-medium">
-          {otpNotice}
         </p>
       )}
 
